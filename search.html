@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Search - archive</title>
+<link rel="stylesheet" href="tweet-styles.css?v=2">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #0a0a0f; color: #e0e0e0;
+    font-family: 'SF Mono', 'Fira Code', monospace;
+    padding-top: 48px;
+  }
+
+  #search-view {
+    padding: 30px;
+    max-width: 1200px;
+  }
+
+  .search-header {
+    margin-bottom: 24px;
+  }
+  .search-header h2 { color: #7eb8da; margin-bottom: 8px; }
+  .search-header p { color: #666; font-size: 12px; line-height: 1.6; }
+
+  .search-filters {
+    display: flex; gap: 12px; margin-bottom: 20px; flex-wrap: wrap;
+    max-width: 900px; align-items: flex-start;
+  }
+  .search-filter { flex: 1; min-width: 200px; }
+  .search-filter label {
+    display: block; font-size: 11px; color: #888; margin-bottom: 4px;
+    text-transform: uppercase; letter-spacing: 0.5px;
+  }
+  .search-filter input[type="text"] {
+    width: 100%; background: rgba(20, 20, 30, 0.9); border: 1px solid #333;
+    color: #e0e0e0; padding: 10px 14px; font-family: inherit;
+    font-size: 14px; border-radius: 4px; outline: none;
+  }
+  .search-filter input[type="text"]:focus { border-color: #7eb8da; }
+  .search-filter input::placeholder { color: #555; }
+  .threshold-slider { margin-top: 8px; padding: 6px 0; }
+  .threshold-slider label {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 10px; color: #666; text-transform: none;
+  }
+  .threshold-slider input[type="range"] { width: 100px; accent-color: #7eb8da; cursor: pointer; }
+  .threshold-slider .threshold-value { color: #7eb8da; min-width: 32px; font-family: monospace; }
+
+  .search-filter-dates { flex: 0 0 auto; min-width: 0; }
+  .date-row { display: flex; align-items: center; gap: 6px; }
+  .date-sep { color: #555; }
+  .date-row input[type="date"] {
+    background: rgba(20, 20, 30, 0.9); border: 1px solid #333;
+    color: #e0e0e0; padding: 9px 10px; font-family: inherit;
+    font-size: 12px; border-radius: 4px; outline: none; width: 140px;
+  }
+  .date-row input[type="date"]:focus { border-color: #7eb8da; }
+  .search-filter-action { flex: 0 0 auto; min-width: 0; }
+  .search-btn {
+    background: rgba(126, 184, 218, 0.2); border: 1px solid #7eb8da;
+    color: #7eb8da; padding: 10px 24px; font-family: inherit;
+    font-size: 13px; border-radius: 4px; cursor: pointer;
+  }
+  .search-btn:hover { background: rgba(126, 184, 218, 0.3); }
+  .search-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .search-status { font-size: 12px; color: #666; }
+
+  .search-results { max-width: 900px; }
+  .search-results-header {
+    font-size: 13px; color: #888; margin-bottom: 12px;
+    padding-bottom: 8px; border-bottom: 1px solid #222;
+  }
+  .search-results .tweet-card { margin-bottom: 8px; }
+
+  /* Autocomplete */
+  .autocomplete-list {
+    position: absolute; background: rgba(20, 20, 30, 0.98);
+    border: 1px solid #444; border-radius: 4px; max-height: 200px;
+    overflow-y: auto; z-index: 100; font-size: 12px;
+  }
+  .autocomplete-list div { padding: 4px 10px; cursor: pointer; color: #ccc; }
+  .autocomplete-list div:hover, .autocomplete-list div.active {
+    background: rgba(126, 184, 218, 0.15); color: #fff;
+  }
+</style>
+</head>
+<body>
+<script src="nav.js?v=3"></script>
+
+<div id="search-view">
+  <div class="search-header">
+    <h2>Search Tweets</h2>
+    <p>
+      Three search modes, combinable with AND: full-text keyword/regex search,
+      concept tag filter, and semantic similarity (embedding-based fuzzy search).
+    </p>
+  </div>
+
+  <div class="search-filters">
+    <div class="search-filter">
+      <label>Keywords / Regex</label>
+      <input type="text" id="search-keyword" placeholder="words, phrase*, &quot;exact match&quot;" />
+    </div>
+    <div class="search-filter">
+      <label>Concept</label>
+      <input type="text" id="search-concept" placeholder="concept name" />
+    </div>
+    <div class="search-filter">
+      <label>Semantic / Fuzzy</label>
+      <input type="text" id="search-semantic" placeholder="search by meaning" />
+      <div class="threshold-slider">
+        <label>
+          <span>Fuzzier</span>
+          <input type="range" id="search-threshold" min="0.1" max="0.7" step="0.05" value="0.3" />
+          <span>Stricter</span>
+          <span class="threshold-value" id="threshold-display">0.30</span>
+        </label>
+      </div>
+    </div>
+    <div class="search-filter search-filter-dates">
+      <label>Date range</label>
+      <div class="date-row">
+        <input type="date" id="search-date-from" />
+        <span class="date-sep">–</span>
+        <input type="date" id="search-date-to" />
+      </div>
+    </div>
+    <div class="search-filter search-filter-action">
+      <label>&nbsp;</label>
+      <button class="search-btn" id="search-execute">Search</button>
+      <span class="search-status" id="search-status"></span>
+    </div>
+  </div>
+  <div class="search-results" id="search-results"></div>
+</div>
+
+<script type="module">
+import { renderTweet, renderQuotedTweetNested, initImageModal, openImageModal, setCuratorMode, removeCuratorTag } from './tweet-renderer.js?v=5';
+
+const _base = window.location.origin;
+const safeFetch = (url, opts) => fetch(url.startsWith('http') ? url : new URL(url, _base).href, opts);
+
+initImageModal();
+
+// Curator mode
+function initCuratorForPage() {
+  const state = window.__archive_curator;
+  if (state && state.active) setCuratorMode(true, state.key);
+}
+window.addEventListener('curator-ready', (e) => {
+  setCuratorMode(true, e.detail.key);
+});
+initCuratorForPage();
+
+// Load concept names for autocomplete
+let conceptNames = [];
+async function loadConcepts() {
+  try {
+    const resp = await safeFetch('graph_data.json?' + Date.now());
+    const data = await resp.json();
+    conceptNames = (data.nodes || []).map(n => n.name);
+  } catch (e) {
+    conceptNames = [];
+  }
+}
+
+// === Search ===
+
+async function executeSearch() {
+  const keyword = document.getElementById('search-keyword').value.trim();
+  const concept = document.getElementById('search-concept').value.trim();
+  const semantic = document.getElementById('search-semantic').value.trim();
+  const threshold = parseFloat(document.getElementById('search-threshold').value);
+  const dateFrom = document.getElementById('search-date-from').value;
+  const dateTo = document.getElementById('search-date-to').value;
+
+  if (!keyword && !concept && !semantic && !dateFrom && !dateTo) {
+    document.getElementById('search-status').textContent = 'Enter at least one search term';
+    return;
+  }
+
+  const btn = document.getElementById('search-execute');
+  const status = document.getElementById('search-status');
+  const results = document.getElementById('search-results');
+
+  btn.disabled = true;
+  status.textContent = 'Searching...';
+  results.innerHTML = '';
+
+  try {
+    const params = new URLSearchParams();
+    if (keyword) params.set('keyword', keyword);
+    if (concept) params.set('concept', concept);
+    if (semantic) params.set('semantic', semantic);
+    if (semantic) params.set('threshold', threshold.toFixed(2));
+    if (dateFrom) params.set('date_from', dateFrom);
+    if (dateTo) params.set('date_to', dateTo);
+    params.set('limit', '999999');
+
+    const response = await safeFetch(`/api/combined?${params}`);
+    const data = await response.json();
+
+    if (data.error) { status.textContent = `Error: ${data.error}`; return; }
+
+    const count = data.tweets?.length || 0;
+    const total = data.total_matches || count;
+
+    if (count === 0) {
+      status.textContent = 'No results found';
+      results.innerHTML = '<div style="color:#555;padding:20px;">No tweets match all criteria.</div>';
+      return;
+    }
+
+    status.textContent = total > count ? `Showing ${count} of ${total} matches` : `${count} results`;
+
+    const filterParts = [];
+    if (data.filters?.keyword) filterParts.push(`keyword: "${data.filters.keyword}"`);
+    if (data.filters?.concept) filterParts.push(`concept: ${data.filters.concept}`);
+    if (data.filters?.semantic) filterParts.push(`semantic: "${data.filters.semantic}"`);
+    if (data.filters?.date_from) filterParts.push(`from: ${data.filters.date_from}`);
+    if (data.filters?.date_to) filterParts.push(`to: ${data.filters.date_to}`);
+
+    results.innerHTML = `<div class="search-results-header">Filters: ${filterParts.join(' AND ')}</div>`;
+
+    data.tweets.forEach(tweet => {
+      const html = renderTweet(tweet, {
+        compact: true, showAvatar: false, showImages: true,
+        showConcepts: true, showFooter: false, showTranscriptions: true,
+        similarity: tweet.similarity
+      });
+      const div = document.createElement('div');
+      div.innerHTML = html;
+      const card = div.firstElementChild;
+      card.addEventListener('click', (e) => {
+        const selection = window.getSelection();
+        if (selection && selection.toString().length > 0) return;
+        const actionEl = e.target.closest('[data-action]');
+        if (!actionEl) { window.open(`tweet.html?id=${tweet.id}`, '_blank'); return; }
+        const action = actionEl.dataset.action;
+        if (action === 'remove-tag') {
+          e.stopPropagation();
+          removeCuratorTag(actionEl.dataset.tweetId, actionEl.dataset.concept, actionEl.dataset.tagType, actionEl);
+        } else if (action === 'open-concept') {
+          e.stopPropagation();
+          if (actionEl.dataset.concept) window.location.href = `concepts.html?open=${encodeURIComponent(actionEl.dataset.concept)}`;
+        } else if (action === 'open-model') {
+          e.stopPropagation();
+          if (actionEl.dataset.concept) {
+            document.getElementById('search-concept').value = actionEl.dataset.concept;
+            document.getElementById('search-keyword').value = '';
+            document.getElementById('search-semantic').value = '';
+            executeSearch();
+          }
+        } else if (action === 'open-image') { e.stopPropagation(); openImageModal(actionEl.dataset.src); }
+        else if (action === 'view-tweet') { window.open(`tweet.html?id=${tweet.id}`, '_blank'); }
+      });
+      results.appendChild(card);
+    });
+
+  } catch (e) {
+    status.textContent = `Error: ${e.message}`;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+// === Event handlers ===
+
+document.getElementById('search-execute').addEventListener('click', executeSearch);
+
+['search-keyword', 'search-concept', 'search-semantic'].forEach(id => {
+  document.getElementById(id).addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') executeSearch();
+  });
+});
+
+document.getElementById('search-threshold').addEventListener('input', (e) => {
+  document.getElementById('threshold-display').textContent = parseFloat(e.target.value).toFixed(2);
+});
+
+// === Concept autocomplete ===
+
+(function() {
+  const input = document.getElementById('search-concept');
+  let listEl = null, activeIdx = -1;
+
+  input.addEventListener('input', () => {
+    const q = input.value.toLowerCase().trim();
+    removeList();
+    if (!q || q.length < 2 || !conceptNames.length) return;
+    const matches = conceptNames.filter(n => n.includes(q)).slice(0, 12);
+    if (!matches.length) return;
+    listEl = document.createElement('div');
+    listEl.className = 'autocomplete-list';
+    const rect = input.getBoundingClientRect();
+    listEl.style.left = rect.left + 'px'; listEl.style.top = (rect.bottom + 2) + 'px'; listEl.style.width = rect.width + 'px';
+    matches.forEach((name, i) => {
+      const item = document.createElement('div');
+      item.textContent = name;
+      item.addEventListener('click', () => { input.value = name; removeList(); });
+      item.addEventListener('mouseenter', () => { activeIdx = i; highlightActive(); });
+      listEl.appendChild(item);
+    });
+    document.body.appendChild(listEl); activeIdx = -1;
+  });
+
+  input.addEventListener('keydown', (e) => {
+    if (!listEl) return; const items = listEl.children;
+    if (e.key === 'ArrowDown') { e.preventDefault(); activeIdx = Math.min(activeIdx + 1, items.length - 1); highlightActive(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); activeIdx = Math.max(activeIdx - 1, 0); highlightActive(); }
+    else if (e.key === 'Enter' && activeIdx >= 0) { e.preventDefault(); e.stopPropagation(); input.value = items[activeIdx].textContent; removeList(); }
+    else if (e.key === 'Escape') removeList();
+  });
+
+  function highlightActive() { if (!listEl) return; [...listEl.children].forEach((el, i) => el.classList.toggle('active', i === activeIdx)); }
+  function removeList() { if (listEl) { listEl.remove(); listEl = null; } activeIdx = -1; }
+  document.addEventListener('click', (e) => { if (e.target !== input) removeList(); });
+})();
+
+// === Init ===
+loadConcepts();
+
+// Auto-search if URL has ?concept= parameter
+const urlParams = new URLSearchParams(window.location.search);
+if (urlParams.get('concept')) {
+  document.getElementById('search-concept').value = urlParams.get('concept');
+  executeSearch();
+}
+</script>
+</body>
+</html>

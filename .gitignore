@@ -1,0 +1,38 @@
+# Database and data files
+*.db
+*.db-wal
+*.db-shm
+*.db.zst
+
+# Media (too large for git)
+images/
+videos/
+
+# Generated data
+graph_data.json
+cluster_data.json
+tweets_index.json
+genesis_data.json
+concept_tweets/
+
+# Caches
+transcription_cache.json
+filtered_tweets.json
+prompt_comparison*.json
+cluster_names.json
+stats.json
+__pycache__/
+*.pyc
+
+# Working notes
+*.log
+*.backup*
+
+# Instance config (copy archive_config.example.json to create)
+archive_config.json
+
+# Sensitive
+deploy.sh
+
+# OS
+.DS_Store

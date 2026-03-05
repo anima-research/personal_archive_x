@@ -1,0 +1,21 @@
+{
+  "account": {
+    "username": "twitter_handle",
+    "display_name": "Display Name",
+    "user_id": "numeric X user ID",
+    "avatar_filename": "avatar.jpg"
+  },
+  "archive": {
+    "name": "My Archive",
+    "short_name": "my-archive",
+    "subtitle": "The collected tweets of",
+    "db_filename": "archive.db",
+    "built_by": "",
+    "built_by_url": ""
+  },
+  "prompts": {
+    "account_context": "who this person is, in a few words (used in LLM tagging prompts)",
+    "archive_description": "what the tweets are about (used for LLM context)",
+    "preservation_note": "why preserving this archive matters (used in tagging prompts, optional)"
+  }
+}

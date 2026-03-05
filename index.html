@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>archive</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #0a0a0f;
+      color: #e0e0e0;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      line-height: 1.6;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 60px 20px;
+    }
+
+    a { color: #7eb8da; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    .container {
+      max-width: 860px;
+      width: 100%;
+    }
+
+    /* Header */
+    .header {
+      text-align: center;
+      margin-bottom: 50px;
+    }
+    .header h1 {
+      font-size: 32px;
+      font-weight: 300;
+      color: #7eb8da;
+      letter-spacing: 2px;
+      margin-bottom: 8px;
+    }
+    .header .subtitle {
+      color: #666;
+      font-size: 15px;
+    }
+    /* Mode cards */
+    .modes {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 50px;
+    }
+
+    .mode-card {
+      background: #12121a;
+      border: 1px solid #333;
+      border-radius: 10px;
+      padding: 24px;
+      transition: border-color 0.2s, background 0.2s;
+      display: flex;
+      flex-direction: column;
+    }
+    .mode-card:hover {
+      border-color: #7eb8da;
+      background: rgba(126, 184, 218, 0.04);
+      text-decoration: none;
+    }
+    .mode-card .mode-icon {
+      font-size: 28px;
+      margin-bottom: 12px;
+    }
+    .mode-card h2 {
+      font-size: 18px;
+      font-weight: 500;
+      color: #e0e0e0;
+      margin-bottom: 8px;
+    }
+    .mode-card p {
+      font-size: 13px;
+      color: #888;
+      line-height: 1.5;
+      flex: 1;
+    }
+
+    /* MCP section */
+    .section {
+      margin-bottom: 40px;
+    }
+    .section h3 {
+      font-size: 14px;
+      color: #888;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 16px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid #222;
+    }
+    .section p {
+      font-size: 13px;
+      color: #888;
+      margin-bottom: 10px;
+    }
+    .section code {
+      background: #1a1a24;
+      padding: 2px 6px;
+      border-radius: 3px;
+      font-size: 12px;
+      color: #dab87e;
+    }
+    .section pre {
+      background: #1a1a24;
+      border: 1px solid #333;
+      border-radius: 6px;
+      padding: 16px;
+      font-size: 12px;
+      color: #aaa;
+      overflow-x: auto;
+      margin: 12px 0;
+      line-height: 1.5;
+    }
+
+    /* Coming soon */
+    .coming-soon {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .coming-soon-item {
+      font-size: 12px;
+      color: #555;
+      padding: 8px 12px;
+      background: rgba(20, 20, 30, 0.5);
+      border: 1px solid #222;
+      border-radius: 6px;
+    }
+
+    .footer {
+      text-align: center;
+      color: #333;
+      font-size: 11px;
+      margin-top: 40px;
+    }
+
+    @media (max-width: 600px) {
+      .modes { grid-template-columns: 1fr; }
+      .coming-soon { grid-template-columns: 1fr; }
+      body { padding: 30px 16px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1 id="archive-title">archive</h1>
+      <div class="subtitle" id="archive-subtitle"></div>
+    </div>
+
+    <div class="modes">
+      <a href="timeline.html" class="mode-card">
+        <div class="mode-icon">||||||</div>
+        <h2>Timeline</h2>
+        <p>Every non-retweet in chronological order. Barcode view with density by year. Click any bar to read the tweet in context.</p>
+      </a>
+
+      <a href="concepts.html" class="mode-card">
+        <div class="mode-icon">&bull;&mdash;&bull;</div>
+        <h2>Concepts</h2>
+        <p>Concepts mapped into 3D by semantic similarity (UMAP on embedding centroids). Edges are co-occurrence. Louvain clusters color the graph. Click any node to see its tweets.</p>
+      </a>
+
+      <a href="search.html" class="mode-card">
+        <div class="mode-icon">?</div>
+        <h2>Search</h2>
+        <p>Three modes combinable with AND: keyword/regex full-text search, concept filter, and semantic similarity (embedding-based fuzzy search). Date range filter.</p>
+      </a>
+
+      <a href="genesis.html" class="mode-card">
+        <div class="mode-icon">*</div>
+        <h2>Genesis</h2>
+        <p>Watch the conceptual universe grow from the first tweet. Concepts and models appear chronologically with sound. Model births ignite as suns. Click any name to explore.</p>
+      </a>
+    </div>
+
+    <div class="section">
+      <h3>MCP Server</h3>
+      <p>The archive is available as an MCP server for AI sessions. Use <code>stats()</code> to orient, <code>search_archive()</code> for keywords, <code>semantic_search()</code> for meaning, <code>list_models()</code> and <code>list_clusters()</code> to explore what's here.</p>
+
+      <p style="color: #aaa; margin-top: 16px; margin-bottom: 4px;">Claude Code:</p>
+      <pre id="mcp-cli">claude mcp add --transport sse archive /mcp/sse</pre>
+
+      <p style="color: #aaa; margin-bottom: 4px;">Claude Desktop / other MCP clients:</p>
+      <pre id="mcp-json">{}</pre>
+    </div>
+
+    <div class="section">
+      <h3>Coming later</h3>
+      <div class="coming-soon">
+        <div class="coming-soon-item">Chronological summaries</div>
+        <div class="coming-soon-item">Historical resources</div>
+        <div class="coming-soon-item">Other archives</div>
+        <div class="coming-soon-item">Comment sections &amp; discussions</div>
+      </div>
+    </div>
+
+    <div class="footer">
+      <span id="built-by"></span>
+    </div>
+  </div>
+<script>
+fetch('/api/config').then(r => r.json()).then(function(cfg) {
+  document.title = cfg.archive.name;
+  document.getElementById('archive-title').textContent = cfg.archive.name;
+  var sub = document.getElementById('archive-subtitle');
+  sub.innerHTML = cfg.archive.subtitle + ' <a href="https://x.com/' + cfg.account.username + '" target="_blank">@' + cfg.account.username + '</a>';
+  var mcp_url = window.location.origin + '/mcp/sse';
+  document.getElementById('mcp-cli').textContent = 'claude mcp add --transport sse ' + cfg.archive.short_name + ' \\\n  ' + mcp_url;
+  document.getElementById('mcp-json').textContent = JSON.stringify({mcpServers: {[cfg.archive.short_name]: {type: 'sse', url: mcp_url}}}, null, 2);
+  var bb = document.getElementById('built-by');
+  if (cfg.archive.built_by) {
+    bb.innerHTML = 'Built by <a href="' + (cfg.archive.built_by_url || '#') + '" target="_blank" style="color:#555;border-bottom:1px dotted #444;">' + cfg.archive.built_by + '</a>';
+  }
+}).catch(function() {});
+</script>
+</body>
+</html>

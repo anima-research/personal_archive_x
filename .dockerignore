@@ -1,0 +1,38 @@
+# Backups
+*.backup*
+janus.db-wal
+janus.db-shm
+
+# Dev scripts (not needed at runtime)
+extract.py
+transcribe.py
+tag.py
+cluster_analysis.py
+name_clusters.py
+process.py
+fetch_external_tweets.py
+import_external_tweets.py
+mark_unavailable.py
+next_batch.py
+
+# Caches and dev data
+transcription_cache.json
+filtered_tweets.json
+prompt_comparison*.json
+cluster_names.json
+stats.json
+__pycache__/
+*.pyc
+
+# Media (too large for Railway upload, serve externally later)
+images/
+videos/
+
+# Logs and history
+audit_history/
+audit.log
+deploy.sh
+
+# Docs
+MAINTENANCE_GUIDE.md
+README.md

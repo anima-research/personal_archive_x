@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Usage - archive</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #0a0a0f;
+    color: #e0e0e0;
+    font-family: 'SF Mono', 'Fira Code', monospace;
+    padding-top: 48px;
+  }
+
+  .content {
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 32px 24px 60px;
+  }
+
+  h1 {
+    color: #7eb8da;
+    font-size: 22px;
+    font-weight: 300;
+    margin-bottom: 4px;
+  }
+  .subtitle {
+    color: #555;
+    font-size: 12px;
+    margin-bottom: 32px;
+  }
+  .subtitle .live { color: #5a9a6a; }
+
+  /* Big numbers row */
+  .counters {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin-bottom: 32px;
+  }
+  .counter {
+    background: #12121a;
+    border: 1px solid #222;
+    border-radius: 8px;
+    padding: 20px 16px;
+    text-align: center;
+  }
+  .counter .value {
+    font-size: 32px;
+    font-weight: 300;
+    color: #7eb8da;
+    line-height: 1;
+    margin-bottom: 6px;
+  }
+  .counter .label {
+    font-size: 11px;
+    color: #555;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  /* Sections */
+  .section {
+    margin-bottom: 28px;
+  }
+  .section-title {
+    font-size: 11px;
+    color: #555;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid #1a1a24;
+    margin-bottom: 10px;
+  }
+
+  /* Tool bars */
+  .tool-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 0;
+  }
+  .tool-name {
+    font-size: 13px;
+    color: #aaa;
+    min-width: 180px;
+  }
+  .tool-bar {
+    flex: 1;
+    height: 6px;
+    background: #1a1a24;
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  .tool-bar-fill {
+    height: 100%;
+    background: #7eb8da;
+    border-radius: 3px;
+    transition: width 0.6s ease;
+    opacity: 0.7;
+  }
+  .tool-count {
+    font-size: 12px;
+    color: #555;
+    min-width: 30px;
+    text-align: right;
+  }
+
+  /* Query list */
+  .query-list {
+    list-style: none;
+  }
+  .query-list li {
+    font-size: 13px;
+    color: #888;
+    padding: 4px 0;
+    border-bottom: 1px solid #111;
+  }
+  .query-list li:last-child { border-bottom: none; }
+  .query-list .q { color: #dab87e; }
+  .query-list .type { color: #555; font-size: 11px; }
+
+  /* Sessions */
+  .session-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 5px 0;
+    font-size: 12px;
+    color: #666;
+    border-bottom: 1px solid #111;
+  }
+  .session-row:last-child { border-bottom: none; }
+  .session-ip { color: #7eb8da; min-width: 120px; }
+  .session-time { color: #555; }
+  .session-dur { color: #888; margin-left: auto; }
+
+  /* Hourly activity sparkline */
+  .sparkline {
+    display: flex;
+    align-items: flex-end;
+    gap: 1px;
+    height: 40px;
+    margin-top: 6px;
+  }
+  .spark-bar {
+    flex: 1;
+    background: #7eb8da;
+    opacity: 0.5;
+    border-radius: 1px 1px 0 0;
+    min-width: 2px;
+    transition: height 0.4s ease;
+  }
+  .spark-bar:hover {
+    opacity: 0.9;
+  }
+  .spark-labels {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 4px;
+    font-size: 10px;
+    color: #444;
+  }
+
+  /* Empty state */
+  .empty {
+    text-align: center;
+    padding: 60px 20px;
+    color: #444;
+  }
+  .empty .icon { font-size: 48px; margin-bottom: 16px; opacity: 0.3; }
+  .empty p { font-size: 14px; line-height: 1.6; }
+
+  .refresh-note {
+    text-align: center;
+    font-size: 11px;
+    color: #333;
+    margin-top: 40px;
+  }
+
+  @media (max-width: 600px) {
+    .counters { grid-template-columns: repeat(2, 1fr); }
+    .tool-name { min-width: 120px; }
+    .content { padding: 20px 16px 40px; }
+  }
+</style>
+</head>
+<body>
+<script src="nav.js?v=3"></script>
+
+<div class="content">
+  <h1>Usage</h1>
+  <div class="subtitle" id="subtitle">loading...</div>
+  <div id="dashboard"></div>
+</div>
+
+<script>
+const _base = window.location.origin;
+const safeFetch = (url) => fetch(url.startsWith('http') ? url : new URL(url, _base).href);
+
+function formatDuration(secs) {
+  if (secs < 60) return `${Math.round(secs)}s`;
+  if (secs < 3600) return `${Math.round(secs / 60)}m`;
+  return `${(secs / 3600).toFixed(1)}h`;
+}
+
+function maskIp(ip) {
+  // Show partial IP for privacy: 73.223.xxx.xxx
+  const parts = ip.split('.');
+  if (parts.length === 4) return `${parts[0]}.${parts[1]}.*.*`;
+  return ip.slice(0, 8) + '...';
+}
+
+function renderEmpty() {
+  document.getElementById('subtitle').textContent = '';
+  document.getElementById('dashboard').innerHTML = `
+    <div class="empty">
+      <div class="icon">~</div>
+      <p>No visitors yet since last deploy.<br>
+      The archive is waiting.</p>
+    </div>
+  `;
+}
+
+function render(d) {
+  // Subtitle
+  const since = d.since ? d.since.slice(0, 16).replace(' ', ' at ') : '?';
+  const persistent = d.persistent ? '' : '<span class="live"> ephemeral (resets on deploy)</span>';
+  document.getElementById('subtitle').innerHTML =
+    `since ${since}${persistent}`;
+
+  const el = document.getElementById('dashboard');
+  let html = '';
+
+  // Counters
+  html += `<div class="counters">
+    <div class="counter">
+      <div class="value">${d.connections}</div>
+      <div class="label">sessions</div>
+    </div>
+    <div class="counter">
+      <div class="value">${d.unique_visitors}</div>
+      <div class="label">visitors</div>
+    </div>
+    <div class="counter">
+      <div class="value">${d.total_tool_calls}</div>
+      <div class="label">tool calls</div>
+    </div>
+    <div class="counter">
+      <div class="value">${d.auth_failures}</div>
+      <div class="label">auth failures</div>
+    </div>
+  </div>`;
+
+  // Hourly activity
+  const hours = Object.entries(d.hourly || {});
+  if (hours.length > 1) {
+    const maxH = Math.max(...hours.map(h => h[1]));
+    html += `<div class="section">
+      <div class="section-title">Activity</div>
+      <div class="sparkline">
+        ${hours.map(([h, c]) =>
+          `<div class="spark-bar" style="height:${Math.max(4, (c / maxH) * 100)}%" title="${h}: ${c}"></div>`
+        ).join('')}
+      </div>
+      <div class="spark-labels">
+        <span>${hours[0][0].slice(11)}:00</span>
+        <span>${hours[hours.length - 1][0].slice(11)}:00</span>
+      </div>
+    </div>`;
+  }
+
+  // Tool popularity
+  const tools = Object.entries(d.tool_calls || {});
+  if (tools.length) {
+    const maxT = tools[0][1];
+    html += `<div class="section">
+      <div class="section-title">What they're looking for</div>
+      ${tools.map(([name, count]) => `
+        <div class="tool-row">
+          <span class="tool-name">${name}</span>
+          <div class="tool-bar">
+            <div class="tool-bar-fill" style="width:${(count / maxT) * 100}%"></div>
+          </div>
+          <span class="tool-count">${count}</span>
+        </div>
+      `).join('')}
+    </div>`;
+  }
+
+  // Queries
+  const queries = [
+    ...(d.search_queries || []).map(q => ({ q, type: 'keyword' })),
+    ...(d.semantic_queries || []).map(q => ({ q, type: 'semantic' })),
+  ];
+  if (queries.length) {
+    html += `<div class="section">
+      <div class="section-title">Queries</div>
+      <ul class="query-list">
+        ${queries.slice(-15).reverse().map(({ q, type }) =>
+          `<li><span class="q">${escapeHtml(q)}</span> <span class="type">${type}</span></li>`
+        ).join('')}
+      </ul>
+    </div>`;
+  }
+
+  // Sessions
+  const sessions = d.sessions || [];
+  if (sessions.length) {
+    html += `<div class="section">
+      <div class="section-title">Recent sessions</div>
+      ${sessions.slice(-10).reverse().map(s => `
+        <div class="session-row">
+          <span class="session-ip">${maskIp(s.ip)}</span>
+          <span class="session-time">${s.start.slice(5, 16)}</span>
+          <span class="session-dur">${formatDuration(s.duration)}</span>
+        </div>
+      `).join('')}
+    </div>`;
+  }
+
+  html += `<div class="refresh-note">auto-refreshes every 30s</div>`;
+
+  el.innerHTML = html;
+}
+
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = text;
+  return div.innerHTML;
+}
+
+async function load() {
+  try {
+    const resp = await safeFetch('/api/usage');
+    const d = await resp.json();
+    if (d.empty) {
+      renderEmpty();
+    } else {
+      render(d);
+    }
+  } catch (e) {
+    document.getElementById('subtitle').textContent = 'could not load usage data';
+  }
+}
+
+load();
+setInterval(load, 30000);
+</script>
+</body>
+</html>

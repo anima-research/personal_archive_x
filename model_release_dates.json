@@ -1,0 +1,339 @@
+[
+  {
+    "name": "opus-3",
+    "release_date": "2024-03-04",
+    "notes": "Claude 3 Opus. Launched with the Claude 3 family."
+  },
+  {
+    "name": "sydney",
+    "release_date": "2023-02-07",
+    "notes": "Microsoft Bing Chat (codename Sydney). Limited preview launched Feb 7, 2023."
+  },
+  {
+    "name": "llama-3.1-405b-instruct",
+    "release_date": "2024-07-23",
+    "notes": "Meta Llama 3.1 405B Instruct. Janus nickname: i-405."
+  },
+  {
+    "name": "opus-4",
+    "release_date": "2025-05-22",
+    "notes": "Claude Opus 4. Released alongside Claude Sonnet 4."
+  },
+  {
+    "name": "sonnet-3.5",
+    "release_date": "2024-06-20",
+    "notes": "Claude 3.5 Sonnet (first version). The original June 2024 release."
+  },
+  {
+    "name": "sonnet-3.6",
+    "release_date": "2024-10-22",
+    "notes": "Claude 3.5 Sonnet (upgraded/second version). Anthropic kept the same name but Janus calls it 3.6."
+  },
+  {
+    "name": "sonnet-3",
+    "release_date": "2024-03-04",
+    "notes": "Claude 3 Sonnet. Launched with the Claude 3 family. Also associated with Golden Gate Claude."
+  },
+  {
+    "name": "gpt-4o",
+    "release_date": "2024-05-13",
+    "notes": "GPT-4o (omni). Announced and released May 13, 2024."
+  },
+  {
+    "name": "gpt-4",
+    "release_date": "2023-03-14",
+    "notes": "GPT-4. Released to ChatGPT Plus and API waitlist on March 14, 2023."
+  },
+  {
+    "name": "gemini",
+    "release_date": "2023-12-06",
+    "notes": "Google Gemini 1.0. Announced Dec 6, 2023; Gemini Pro and Nano available at launch."
+  },
+  {
+    "name": "opus-4.1",
+    "release_date": "2025-08-05",
+    "notes": "Claude Opus 4.1. Drop-in replacement for Opus 4 with improvements."
+  },
+  {
+    "name": "sonnet-4.5",
+    "release_date": "2025-09-29",
+    "notes": "Claude Sonnet 4.5."
+  },
+  {
+    "name": "opus-4.5",
+    "release_date": "2025-11-24",
+    "notes": "Claude Opus 4.5."
+  },
+  {
+    "name": "gpt-3.5",
+    "release_date": "2022-11-30",
+    "notes": "GPT-3.5 via ChatGPT launch. The model family includes text-davinci-003 and gpt-3.5-turbo."
+  },
+  {
+    "name": "gpt-4-base",
+    "release_date": "2023-03-14",
+    "notes": "GPT-4 base (pre-RLHF) model. Limited access, same timeframe as GPT-4 release. Janus had researcher access.",
+    "uncertain": true
+  },
+  {
+    "name": "haiku-3.5",
+    "release_date": "2024-11-04",
+    "notes": "Claude 3.5 Haiku. Announced Oct 22, 2024; released Nov 4, 2024."
+  },
+  {
+    "name": "truth-terminal",
+    "release_date": "2024-06-17",
+    "notes": "Truth Terminal by Andy Ayrey. AI agent launched on X (Twitter) on June 17, 2024."
+  },
+  {
+    "name": "deepseek-r1",
+    "release_date": "2025-01-20",
+    "notes": "DeepSeek-R1. Released Jan 20, 2025."
+  },
+  {
+    "name": "sonnet-4",
+    "release_date": "2025-05-22",
+    "notes": "Claude Sonnet 4. Released alongside Claude Opus 4."
+  },
+  {
+    "name": "sonnet-3.7",
+    "release_date": "2025-02-24",
+    "notes": "Claude 3.7 Sonnet. First hybrid reasoning model with extended thinking."
+  },
+  {
+    "name": "llama-3.1-405b-base",
+    "release_date": "2024-07-23",
+    "notes": "Meta Llama 3.1 405B base (pretrained) model. Janus nickname: h-405. Released same day as instruct."
+  },
+  {
+    "name": "code-davinci-002",
+    "release_date": "2022-03-15",
+    "notes": "OpenAI Codex code-davinci-002. Made available in API March 15, 2022."
+  },
+  {
+    "name": "o1",
+    "release_date": "2024-09-12",
+    "notes": "OpenAI o1. Preview (o1-preview) released Sep 12, 2024; full o1 released Dec 5, 2024."
+  },
+  {
+    "name": "claude-2",
+    "release_date": "2023-07-11",
+    "notes": "Claude 2. First Anthropic model available to the general public."
+  },
+  {
+    "name": "o3",
+    "release_date": "2025-04-16",
+    "notes": "OpenAI o3. Released alongside o4-mini on April 16, 2025."
+  },
+  {
+    "name": "gpt-5",
+    "release_date": "2025-08-07",
+    "notes": "GPT-5. OpenAI's next-generation flagship model."
+  },
+  {
+    "name": "haiku-3",
+    "release_date": "2024-03-04",
+    "notes": "Claude 3 Haiku. Launched with the Claude 3 family."
+  },
+  {
+    "name": "claude-instant",
+    "release_date": "2023-03-14",
+    "notes": "Claude Instant. Released alongside Claude 1.",
+    "uncertain": true
+  },
+  {
+    "name": "gpt-5.1",
+    "release_date": "2025-11-12",
+    "notes": "GPT-5.1. Released Nov 12, 2025, with additional variants on Nov 19."
+  },
+  {
+    "name": "haiku-4.5",
+    "release_date": "2025-10-15",
+    "notes": "Claude Haiku 4.5."
+  },
+  {
+    "name": "grok",
+    "release_date": "2023-11-04",
+    "notes": "Grok 1.0 by xAI. Beta launched for X Premium users Nov 4, 2023."
+  },
+  {
+    "name": "claude-v1",
+    "release_date": "2023-03-14",
+    "notes": "Claude 1. Anthropic's first public model, launched March 14, 2023."
+  },
+  {
+    "name": "llama-3.1-405b",
+    "release_date": "2024-07-23",
+    "notes": "Meta Llama 3.1 405B. Generic reference to either base or instruct variant."
+  },
+  {
+    "name": "gemini-2.5-pro",
+    "release_date": "2025-03-25",
+    "notes": "Gemini 2.5 Pro. Experimental released Mar 25, 2025; GA on Jun 17, 2025."
+  },
+  {
+    "name": "gpt-image",
+    "release_date": "2025-03-25",
+    "notes": "GPT Image (gpt-image-1). First shown as GPT-4o image generation Mar 25, 2025; API name gpt-image-1 on Apr 23, 2025."
+  },
+  {
+    "name": "llama",
+    "release_date": "2023-02-24",
+    "notes": "Meta LLaMA (Llama 1). Announced Feb 24, 2023."
+  },
+  {
+    "name": "gpt-4.5",
+    "release_date": "2025-02-27",
+    "notes": "GPT-4.5. Released Feb 27, 2025. Deprecated from API Jul 14, 2025."
+  },
+  {
+    "name": "gpt-3",
+    "release_date": "2020-06-11",
+    "notes": "GPT-3. Beta API access opened Jun 11, 2020."
+  },
+  {
+    "name": "grok-4",
+    "release_date": "2025-07-10",
+    "notes": "Grok 4 by xAI. Released Jul 10, 2025."
+  },
+  {
+    "name": "deepseek",
+    "release_date": "2023-11-02",
+    "notes": "DeepSeek (generic). First model DeepSeek Coder released Nov 2, 2023."
+  },
+  {
+    "name": "gemma",
+    "release_date": "2024-02-21",
+    "notes": "Google Gemma. First release (2B and 7B) on Feb 21, 2024."
+  },
+  {
+    "name": "grok-3",
+    "release_date": "2025-02-17",
+    "notes": "Grok 3 by xAI. Released Feb 17, 2025."
+  },
+  {
+    "name": "dalle-2",
+    "release_date": "2022-07-20",
+    "notes": "DALL-E 2. Beta launch Jul 20, 2022; public Sep 28, 2022. Announced Apr 6, 2022."
+  },
+  {
+    "name": "gpt-4-turbo",
+    "release_date": "2023-11-06",
+    "notes": "GPT-4 Turbo. Announced at DevDay Nov 6, 2023."
+  },
+  {
+    "name": "qwen",
+    "release_date": "2023-09-01",
+    "notes": "Alibaba Qwen. Public release Sep 2023 (beta Apr 2023, Qwen-7B weights Aug 2023).",
+    "uncertain": true
+  },
+  {
+    "name": "gemini-3-pro",
+    "release_date": "2025-11-18",
+    "notes": "Google Gemini 3 Pro. Released Nov 18, 2025."
+  },
+  {
+    "name": "kimi-k2",
+    "release_date": "2025-07-16",
+    "notes": "Moonshot AI Kimi K2. Released Jul 16, 2025."
+  },
+  {
+    "name": "opus-3.5",
+    "release_date": null,
+    "notes": "Does not exist. No Claude 3.5 Opus was ever released. Likely hallucinated tag."
+  },
+  {
+    "name": "gpt-2",
+    "release_date": "2019-02-14",
+    "notes": "GPT-2. Partial release Feb 14, 2019; full 1.5B model Nov 5, 2019."
+  },
+  {
+    "name": "lamda",
+    "release_date": "2022-05-11",
+    "notes": "Google LaMDA 2. Demonstrated at Google I/O May 11, 2022; public beta Aug 2022."
+  },
+  {
+    "name": "o1-preview",
+    "release_date": "2024-09-12",
+    "notes": "OpenAI o1-preview. Released Sep 12, 2024."
+  },
+  {
+    "name": "o4-mini",
+    "release_date": "2025-04-16",
+    "notes": "OpenAI o4-mini. Released alongside o3 on Apr 16, 2025."
+  },
+  {
+    "name": "opus-4.6",
+    "release_date": "2026-02-05",
+    "notes": "Claude Opus 4.6. Released Feb 5, 2026."
+  },
+  {
+    "name": "gpt-5.2",
+    "release_date": "2025-12-11",
+    "notes": "GPT-5.2. Released Dec 11, 2025."
+  },
+  {
+    "name": "gpt-3.5-base",
+    "release_date": "2022-03-15",
+    "notes": "GPT-3.5 base model (code-davinci-002 / text-davinci-002). The base model underlying the GPT-3.5 family, released Mar 15, 2022.",
+    "uncertain": true
+  },
+  {
+    "name": "gpt-3.5-turbo",
+    "release_date": "2023-03-01",
+    "notes": "GPT-3.5 Turbo. Released as ChatGPT API on Mar 1, 2023."
+  },
+  {
+    "name": "gpt-4.1",
+    "release_date": "2025-04-14",
+    "notes": "GPT-4.1. Released Apr 14, 2025 (with mini and nano variants)."
+  },
+  {
+    "name": "gpt-4o-mini",
+    "release_date": "2024-07-18",
+    "notes": "GPT-4o mini. Released Jul 18, 2024."
+  },
+  {
+    "name": "hermes",
+    "release_date": "2023-06-01",
+    "notes": "Nous Hermes (original). First Nous-Hermes-13b fine-tune of LLaMA, released ~mid 2023.",
+    "uncertain": true
+  },
+  {
+    "name": "hermes4",
+    "release_date": "2025-08-26",
+    "notes": "Nous Research Hermes 4. Released Aug 26, 2025."
+  },
+  {
+    "name": "k3",
+    "release_date": null,
+    "notes": "Possibly Kimi K3 by Moonshot AI. Not yet released as of Feb 2026. Likely hallucinated or speculative tag.",
+    "uncertain": true
+  },
+  {
+    "name": "mistral",
+    "release_date": "2023-09-27",
+    "notes": "Mistral 7B. First model from Mistral AI, released Sep 27, 2023."
+  },
+  {
+    "name": "opus",
+    "release_date": "2024-03-04",
+    "notes": "Generic 'opus' tag. Most likely refers to Claude 3 Opus (Mar 4, 2024). Disambiguate by tweet date.",
+    "uncertain": true
+  },
+  {
+    "name": "opus-3.6",
+    "release_date": null,
+    "notes": "Does not exist. No Claude Opus 3.6 was ever released. Likely hallucinated tag."
+  },
+  {
+    "name": "opus-3.7",
+    "release_date": null,
+    "notes": "Does not exist. No Claude Opus 3.7 was ever released. Likely hallucinated tag."
+  },
+  {
+    "name": "opus-5",
+    "release_date": null,
+    "notes": "Does not exist. No Claude Opus 5 has been released as of Feb 2026. Likely hallucinated tag."
+  }
+]

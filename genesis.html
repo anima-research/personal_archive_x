@@ -1,0 +1,950 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Genesis - archive</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #0a0a0f;
+    color: #e0e0e0;
+    font-family: 'SF Mono', 'Fira Code', monospace;
+    overflow: hidden;
+    height: 100vh;
+    padding-top: 48px;
+  }
+  #canvas-container {
+    position: absolute;
+    top: 48px; left: 0; right: 0; bottom: 0;
+  }
+  canvas { display: block; }
+
+  /* Transport bar */
+  #transport {
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    height: 64px;
+    background: rgba(10, 10, 20, 0.92);
+    border-top: 1px solid #222;
+    display: flex;
+    align-items: center;
+    padding: 0 20px;
+    gap: 16px;
+    z-index: 100;
+    backdrop-filter: blur(8px);
+    overflow: visible;
+  }
+
+  #transport button {
+    background: none;
+    border: 1px solid #444;
+    color: #ccc;
+    font-family: inherit;
+    font-size: 13px;
+    padding: 6px 14px;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: border-color 0.15s, color 0.15s;
+  }
+  #transport button:hover { border-color: #7eb8da; color: #7eb8da; }
+  #transport button.active { border-color: #7eb8da; color: #7eb8da; background: rgba(126,184,218,0.1); }
+
+  #date-display {
+    font-size: 18px;
+    color: #7eb8da;
+    font-weight: 300;
+    min-width: 110px;
+    text-align: center;
+  }
+
+  #counter {
+    font-size: 12px;
+    color: #666;
+    min-width: 200px;
+  }
+  #counter .num { color: #aaa; }
+
+  /* Progress bar + intensity heatmap */
+  #progress-wrap {
+    flex: 1;
+    height: 4px;
+    background: #1a1a24;
+    border-radius: 2px;
+    cursor: pointer;
+    position: relative;
+    min-width: 100px;
+    overflow: visible;
+  }
+  #progress-fill {
+    height: 100%;
+    background: #7eb8da;
+    border-radius: 2px;
+    width: 0%;
+    transition: width 0.1s linear;
+    pointer-events: none;
+  }
+  #intensity {
+    position: absolute;
+    bottom: 100%;
+    left: 0; right: 0;
+    height: 24px;
+    pointer-events: none;
+  }
+
+  /* Volume */
+  #vol-slider {
+    width: 60px;
+    accent-color: #7eb8da;
+  }
+
+  /* Start overlay */
+  #start-overlay {
+    position: fixed;
+    top: 48px; left: 0; right: 0; bottom: 0;
+    background: rgba(10, 10, 20, 0.95);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 200;
+    cursor: pointer;
+  }
+  #start-overlay h1 {
+    color: #7eb8da;
+    font-size: 28px;
+    font-weight: 300;
+    margin-bottom: 8px;
+  }
+  #start-overlay p {
+    color: #555;
+    font-size: 13px;
+  }
+  #start-overlay .hint {
+    color: #444;
+    font-size: 11px;
+    margin-top: 40px;
+  }
+
+  /* Star Wars crawl — dual streams */
+  .crawl-stream {
+    position: fixed;
+    top: 48px; bottom: 64px;
+    width: 220px;
+    pointer-events: none;
+    z-index: 50;
+    overflow: hidden;
+    mask-image: linear-gradient(to bottom, transparent 0%, white 15%, white 70%, transparent 100%);
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0%, white 15%, white 70%, transparent 100%);
+  }
+  #crawl-left { left: 12px; }
+  #crawl-right { right: 12px; }
+  .crawl-line {
+    position: absolute;
+    width: 100%;
+    font-size: 12px;
+    color: #dab87e;
+    line-height: 1.4;
+    pointer-events: auto;
+  }
+  .crawl-line span {
+    cursor: pointer;
+    transition: color 0.15s;
+  }
+  .crawl-line span:hover {
+    color: #7eb8da;
+    text-decoration: underline;
+  }
+  .crawl-line.model span:hover {
+    color: #ffffff;
+  }
+  #crawl-left .crawl-line { text-align: left; }
+  #crawl-right .crawl-line { text-align: right; }
+  .crawl-line.model {
+    color: #fffae0;
+    font-size: 16px;
+    font-weight: 400;
+    letter-spacing: 1px;
+    text-shadow: 0 0 12px rgba(218, 180, 126, 0.6);
+  }
+
+  @media (max-width: 700px) {
+    #transport { padding: 0 10px; gap: 8px; height: 56px; }
+    #date-display { font-size: 14px; min-width: 80px; }
+    #counter { display: none; }
+  }
+</style>
+</head>
+<body>
+<script src="nav.js?v=3"></script>
+
+<div id="canvas-container"></div>
+
+<div id="crawl-left" class="crawl-stream"></div>
+<div id="crawl-right" class="crawl-stream"></div>
+
+<div id="start-overlay">
+  <h1>Genesis</h1>
+  <p>Watch the conceptual universe grow from the first tweet</p>
+  <div class="hint">click to begin</div>
+</div>
+
+<div id="transport" style="display:none">
+  <button id="btn-play" title="Space">||</button>
+  <button id="btn-speed">1x</button>
+  <div id="date-display">&mdash;</div>
+  <div id="progress-wrap"><canvas id="intensity"></canvas><div id="progress-fill"></div></div>
+  <div id="counter">
+    <span class="num" id="c-concepts">0</span> concepts
+    <span class="num" id="c-models">0</span> models
+  </div>
+  <button id="btn-mute" title="M">vol</button>
+  <input type="range" id="vol-slider" min="0" max="100" value="40">
+</div>
+
+<script src="https://unpkg.com/3d-force-graph@1"></script>
+
+<script>
+// ─── Color palette (same as concepts.html) ───
+const COLORS = [
+  '#e6194b','#3cb44b','#ffe119','#4363d8','#f58231',
+  '#911eb4','#46f0f0','#f032e6','#bcf60c','#fabebe',
+  '#008080','#e6beff','#9a6324','#fffac8','#800000',
+  '#aaffc3','#808000','#ffd8b1','#000075','#808080',
+  '#7eb8da','#da7e7e','#7eda98','#dac07e','#b07eda',
+  '#da7eb8','#7edac0','#a0da7e','#7e98da','#da987e',
+  '#c07eda'
+];
+
+function getNodeVal(n) {
+  if (!n._revealed) return 1e-8; // sub-pixel, invisible but mesh exists
+  const logBase = Math.log2(Math.max(n.size, 1) + 1);
+  return Math.pow(0.1 + logBase * 0.8, 3) / 100;
+}
+
+function getNodeColor(n) {
+  const cluster = n.cluster !== undefined ? n.cluster : 0;
+  return COLORS[cluster % COLORS.length];
+}
+
+// ─── Date helpers ───
+function nextDate(dateStr) {
+  const d = new Date(dateStr + 'T00:00:00Z');
+  d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
+}
+
+// ─── Audio Engine ───
+class GenesisAudio {
+  constructor() {
+    this.ctx = null;
+    this.masterGain = null;
+    this.volume = 0.4;
+    this.muted = false;
+    this.chimeVoices = 0;  // only count concept chimes against limit
+    this.conceptNotes = [261.63, 293.66, 329.63, 392.00, 440.00];
+    this.modelRoot = [130.81, 196.00];
+    this.seenClusters = new Set();
+  }
+
+  init() {
+    this.ctx = new AudioContext();
+    this.masterGain = this.ctx.createGain();
+    this.masterGain.gain.value = this.volume;
+    this.masterGain.connect(this.ctx.destination);
+  }
+
+  setVolume(v) {
+    this.volume = v;
+    if (this.masterGain)
+      this.masterGain.gain.setTargetAtTime(this.muted ? 0 : v, this.ctx.currentTime, 0.05);
+  }
+
+  toggleMute() {
+    this.muted = !this.muted;
+    if (this.masterGain)
+      this.masterGain.gain.setTargetAtTime(this.muted ? 0 : this.volume, this.ctx.currentTime, 0.05);
+    return this.muted;
+  }
+
+  conceptChime(delay = 0) {
+    if (!this.ctx || this.chimeVoices > 12) return;
+    const t = this.ctx.currentTime + delay;
+    const freq = this.conceptNotes[Math.floor(Math.random() * this.conceptNotes.length)];
+    const f = Math.random() > 0.7 ? freq * 2 : freq;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.value = f;
+    gain.gain.setValueAtTime(0.12, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
+    osc.connect(gain);
+    gain.connect(this.masterGain);
+    osc.start(t);
+    osc.stop(t + 0.4);
+    this.chimeVoices++;
+    osc.onended = () => this.chimeVoices--;
+  }
+
+  modelChord(delay = 0) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime + delay;
+
+    // Sub-bass rumble
+    const sub = this.ctx.createOscillator();
+    const subGain = this.ctx.createGain();
+    sub.type = 'sine';
+    sub.frequency.value = 55;
+    subGain.gain.setValueAtTime(0.001, t);
+    subGain.gain.linearRampToValueAtTime(0.25, t + 0.3);
+    subGain.gain.exponentialRampToValueAtTime(0.001, t + 4.0);
+    sub.connect(subGain);
+    subGain.connect(this.masterGain);
+    sub.start(t);
+    sub.stop(t + 4.5);
+
+    // Rich harmonic chord — root, fifth, octave, major third, high octave
+    const freqs = [110, 164.81, 220, 277.18, 440];
+    const types = ['triangle', 'sine', 'triangle', 'sine', 'sine'];
+    const gains = [0.15, 0.10, 0.12, 0.08, 0.06];
+    for (let i = 0; i < freqs.length; i++) {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = types[i];
+      osc.frequency.value = freqs[i];
+      // Stagger the entries slightly for a swelling feel
+      gain.gain.setValueAtTime(0.001, t);
+      gain.gain.linearRampToValueAtTime(gains[i], t + 0.2 + i * 0.1);
+      gain.gain.setValueAtTime(gains[i], t + 1.5);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 3.5 + i * 0.3);
+      osc.connect(gain);
+      gain.connect(this.masterGain);
+      osc.start(t);
+      osc.stop(t + 4.0 + i * 0.3);
+    }
+
+    // Shimmer — filtered noise wash
+    const bufLen = this.ctx.sampleRate * 4;
+    const buf = this.ctx.createBuffer(1, bufLen, this.ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < bufLen; i++) data[i] = Math.random() * 2 - 1;
+    const noise = this.ctx.createBufferSource();
+    noise.buffer = buf;
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 800;
+    bp.Q.value = 3;
+    const nGain = this.ctx.createGain();
+    nGain.gain.setValueAtTime(0.001, t);
+    nGain.gain.linearRampToValueAtTime(0.04, t + 0.5);
+    nGain.gain.exponentialRampToValueAtTime(0.001, t + 3.5);
+    noise.connect(bp);
+    bp.connect(nGain);
+    nGain.connect(this.masterGain);
+    noise.start(t);
+    noise.stop(t + 4.0);
+  }
+
+  clusterPad(delay = 0) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime + delay;
+    const bufferSize = this.ctx.sampleRate * 1.2;
+    const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+    const noise = this.ctx.createBufferSource();
+    noise.buffer = buffer;
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 200;
+    filter.Q.value = 2;
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0.001, t);
+    gain.gain.exponentialRampToValueAtTime(0.06, t + 0.3);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 1.1);
+    noise.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.masterGain);
+    noise.start(t);
+    noise.stop(t + 1.2);
+  }
+
+  playDay(concepts, models, nodeByName) {
+    if (!this.ctx) return;
+    for (const name of [...concepts, ...models]) {
+      const node = nodeByName[name];
+      if (node && node.cluster !== undefined && !this.seenClusters.has(node.cluster)) {
+        this.seenClusters.add(node.cluster);
+        this.clusterPad();
+      }
+    }
+    models.forEach((m, i) => this.modelChord(i * 0.15));
+    const maxChimes = Math.min(concepts.length, 8);
+    const stagger = maxChimes > 0 ? Math.min(1.0, 0.12 * maxChimes) / maxChimes : 0;
+    for (let i = 0; i < maxChimes; i++) {
+      this.conceptChime(models.length * 0.15 + i * stagger);
+    }
+  }
+}
+
+// ─── Controller ───
+class GenesisController {
+  constructor() {
+    this.data = null;
+    this.graph = null;
+    this.audio = new GenesisAudio();
+    this.playing = false;
+    this.speed = 1;
+    this.speeds = [1, 5, 20];
+    this.speedIdx = 0;
+    this.lastTick = 0;
+    this.accumulator = 0;
+    this.conceptCount = 0;
+    this.modelCount = 0;
+    this.nodeByName = {};  // name -> node object
+    this.revealedNames = new Set();
+    this.glows = [];       // {el, node, startTime, ...}
+    this.crawlItems = [];  // {el, offset} — JS-driven scroll
+    this._crawlSide = false; // alternates left/right for models
+
+    this.calendarDays = [];
+    this.eventsByDate = new Map();
+    this.currentCalIdx = -1;
+  }
+
+  async init() {
+    const base = window.location.origin;
+    const resp = await fetch(new URL('/genesis_data.json', base).href);
+    this.data = await resp.json();
+
+    // Build event lookup by date
+    for (const day of this.data.days) {
+      this.eventsByDate.set(day.date, {
+        concepts: day.concepts,
+        models: day.models,
+      });
+    }
+
+    // Build calendar range
+    const firstDate = this.data.days[0].date;
+    const lastDate = this.data.days[this.data.days.length - 1].date;
+    let d = firstDate;
+    let idx = 0;
+    while (d <= lastDate) {
+      this.calendarDays.push(d);
+      if (this.eventsByDate.has(d)) {
+        this.eventsByDate.get(d)._calendarDay = idx;
+      }
+      d = nextDate(d);
+      idx++;
+    }
+
+    // Prep graph data — all nodes start hidden
+    const graphData = this.data.graph;
+    for (const node of graphData.nodes) {
+      node._revealed = false;
+      this.nodeByName[node.name] = node;
+    }
+
+    // Compute max weight for link width scaling
+    const maxWeight = graphData.links.reduce((m, l) => Math.max(m, l.weight || 1), 1);
+
+    // Init 3d-force-graph (same rendering as concepts.html)
+    const container = document.getElementById('canvas-container');
+    this.graph = ForceGraph3D()(container)
+      .graphData(graphData)
+      .backgroundColor('#0a0a0f')
+      .nodeVal(getNodeVal)
+      .nodeColor(getNodeColor)
+      .nodeOpacity(0.9)
+      .nodeLabel(n => n.name)
+      .onNodeClick(n => window.open('concepts.html?open=' + encodeURIComponent(n.name), '_blank'))
+      .linkColor(() => 'rgba(100, 130, 180, 0.15)')
+      .linkOpacity(0.4)
+      .linkWidth(l => Math.max(0.3, ((l.weight || 1) / maxWeight) * 4))
+      .linkVisibility(false)
+      .cooldownTicks(0)
+      .warmupTicks(0)
+      .showNavInfo(false);
+
+    // Disable forces that move nodes (positions are fixed via fx/fy/fz)
+    // Keep 'link' force — it resolves source/target IDs to node objects
+    this.graph.d3Force('charge', null);
+    this.graph.d3Force('center', null);
+
+    // Auto-rotate
+    const controls = this.graph.controls();
+    controls.autoRotate = true;
+    controls.autoRotateSpeed = 0.3;
+
+    // Animation loop for timeline playback
+    this._renderLoop();
+  }
+
+  start() {
+    this.audio.init();
+    this.playing = true;
+    this.lastTick = performance.now();
+    document.getElementById('transport').style.display = 'flex';
+    document.getElementById('start-overlay').style.display = 'none';
+    document.getElementById('btn-play').textContent = '||';
+    this._updateUI();
+    // Draw intensity after transport is visible so progress bar has width
+    requestAnimationFrame(() => this._drawIntensity());
+  }
+
+  togglePlay() {
+    this.playing = !this.playing;
+    if (this.playing) this.lastTick = performance.now();
+    document.getElementById('btn-play').textContent = this.playing ? '||' : '>';
+  }
+
+  cycleSpeed() {
+    this.speedIdx = (this.speedIdx + 1) % this.speeds.length;
+    this.speed = this.speeds[this.speedIdx];
+    document.getElementById('btn-speed').textContent = this.speed + 'x';
+  }
+
+  // No _initGlowSystem needed — using CSS overlays instead of THREE sprites
+
+  _revealNames(names, addGlows = false, isModel = false) {
+    let changed = false;
+    for (const name of names) {
+      const node = this.nodeByName[name];
+      if (node && !node._revealed) {
+        node._revealed = true;
+        this.revealedNames.add(name);
+        changed = true;
+        if (addGlows) this._addGlow(node, isModel);
+      }
+    }
+    return changed;
+  }
+
+  _addGlow(node, isModel = false) {
+    const color = getNodeColor(node);
+    if (isModel) {
+      // Sun birth — large blazing core with warm corona
+      const el = document.createElement('div');
+      el.style.cssText = `
+        position: fixed; pointer-events: none; z-index: 49;
+        border-radius: 50%;
+        background: radial-gradient(circle,
+          #ffffffee 0%, #fffae0cc 10%, ${color}aa 30%,
+          ${color}44 55%, transparent 80%);
+        mix-blend-mode: screen;
+      `;
+      document.body.appendChild(el);
+      this.glows.push({ el, node, startTime: performance.now(), duration: 4000, isModel: true });
+
+      // Model name label at the sun's center
+      const label = document.createElement('div');
+      label.textContent = node.name;
+      label.style.cssText = `
+        position: fixed; pointer-events: none; z-index: 51;
+        color: #fffae0;
+        font-family: 'SF Mono', 'Fira Code', monospace;
+        font-size: 14px;
+        font-weight: 300;
+        letter-spacing: 2px;
+        white-space: nowrap;
+        text-shadow: 0 0 20px ${color}, 0 0 40px ${color}88;
+      `;
+      document.body.appendChild(label);
+      this.glows.push({ el: label, node, startTime: performance.now(), duration: 4000, isModelLabel: true });
+
+      // Aurora wash across the whole viewport
+      const aurora = document.createElement('div');
+      aurora.style.cssText = `
+        position: fixed; top: 48px; left: 0; right: 0; bottom: 0;
+        pointer-events: none; z-index: 48;
+        background: linear-gradient(
+          ${120 + Math.random() * 120}deg,
+          transparent 20%, ${color}18 40%, ${color}0c 60%, transparent 80%
+        );
+        mix-blend-mode: screen;
+        opacity: 0;
+        transition: opacity 0.6s;
+      `;
+      document.body.appendChild(aurora);
+      requestAnimationFrame(() => { aurora.style.opacity = '1'; });
+      this.glows.push({ el: aurora, node, startTime: performance.now(), duration: 4000, isAurora: true });
+    } else {
+      // Concept — small brief glow
+      const el = document.createElement('div');
+      el.style.cssText = `
+        position: fixed; pointer-events: none; z-index: 50;
+        border-radius: 50%;
+        background: radial-gradient(circle, ${color}cc 0%, ${color}44 40%, transparent 70%);
+      `;
+      document.body.appendChild(el);
+      this.glows.push({ el, node, startTime: performance.now(), duration: 1500 });
+    }
+  }
+
+  _updateGlows() {
+    const now = performance.now();
+    for (let i = this.glows.length - 1; i >= 0; i--) {
+      const g = this.glows[i];
+      const progress = (now - g.startTime) / g.duration;
+      if (progress >= 1) {
+        g.el.remove();
+        this.glows.splice(i, 1);
+      } else if (g.isModelLabel) {
+        const coords = this.graph.graph2ScreenCoords(
+          g.node.x || g.node.fx || 0,
+          g.node.y || g.node.fy || 0,
+          g.node.z || g.node.fz || 0
+        );
+        const scale = 1 + progress * 1.5;
+        g.el.style.transform = `translate(-50%, -50%) scale(${scale})`;
+        g.el.style.left = coords.x + 'px';
+        g.el.style.top = (coords.y + 48) + 'px';
+        g.el.style.opacity = progress < 0.1 ? progress / 0.1 : Math.max(0, 1 - (progress - 0.1) / 0.9);
+      } else if (g.isAurora) {
+        // Aurora fades in then slowly out
+        const fade = progress < 0.15 ? progress / 0.15 : 1 - ((progress - 0.15) / 0.85);
+        g.el.style.opacity = Math.max(0, fade * 0.7);
+      } else if (g.isModel) {
+        // Sun: starts large, pulses, slowly fades
+        const coords = this.graph.graph2ScreenCoords(
+          g.node.x || g.node.fx || 0,
+          g.node.y || g.node.fy || 0,
+          g.node.z || g.node.fz || 0
+        );
+        const pulse = 1 + 0.15 * Math.sin(progress * Math.PI * 6);
+        const size = 160 * pulse * (1 - progress * 0.4);
+        g.el.style.left = (coords.x - size / 2) + 'px';
+        g.el.style.top = (coords.y - size / 2 + 48) + 'px';
+        g.el.style.width = size + 'px';
+        g.el.style.height = size + 'px';
+        g.el.style.opacity = 0.9 * (1 - progress * progress);
+      } else {
+        // Concept: small expanding glow
+        const coords = this.graph.graph2ScreenCoords(
+          g.node.x || g.node.fx || 0,
+          g.node.y || g.node.fy || 0,
+          g.node.z || g.node.fz || 0
+        );
+        const size = 30 * (1 + progress * 2);
+        g.el.style.left = (coords.x - size / 2) + 'px';
+        g.el.style.top = (coords.y - size / 2 + 48) + 'px';
+        g.el.style.width = size + 'px';
+        g.el.style.height = size + 'px';
+        g.el.style.opacity = 0.8 * (1 - progress);
+      }
+    }
+  }
+
+  _refreshGraph() {
+    this.graph
+      .nodeVal(n => getNodeVal(n))
+      .linkVisibility(l => {
+        const src = typeof l.source === 'object' ? l.source : null;
+        const tgt = typeof l.target === 'object' ? l.target : null;
+        return !!(src && tgt && src._revealed && tgt._revealed);
+      });
+  }
+
+  scrubTo(fraction) {
+    const calIdx = Math.floor(fraction * (this.calendarDays.length - 1));
+    this.currentCalIdx = calIdx;
+    this.conceptCount = 0;
+    this.modelCount = 0;
+
+    // Reset all nodes to hidden
+    for (const node of this.data.graph.nodes) {
+      node._revealed = false;
+    }
+    this.revealedNames.clear();
+
+    // Replay up to this day
+    const dateStr = this.calendarDays[calIdx];
+    for (const [date, events] of this.eventsByDate) {
+      if (date > dateStr) break;
+      this._revealNames(events.concepts);
+      this._revealNames(events.models);
+      this.conceptCount += events.concepts.length;
+      this.modelCount += events.models.length;
+    }
+
+    this._clearGlows();
+    this._refreshGraph();
+
+    // Rebuild audio cluster state
+    this.audio.seenClusters.clear();
+    for (const name of this.revealedNames) {
+      const node = this.nodeByName[name];
+      if (node && node.cluster !== undefined) this.audio.seenClusters.add(node.cluster);
+    }
+    this._updateUI();
+  }
+
+  stepDay(delta) {
+    const newIdx = Math.max(-1, Math.min(this.calendarDays.length - 1, this.currentCalIdx + delta));
+    if (newIdx === this.currentCalIdx) return;
+
+    if (newIdx < this.currentCalIdx) {
+      this.scrubTo(newIdx / (this.calendarDays.length - 1));
+    } else {
+      for (let i = this.currentCalIdx + 1; i <= newIdx; i++) {
+        this._advanceCalendarDay(i, delta === 1);
+      }
+    }
+  }
+
+  _advanceCalendarDay(calIdx, withAudio = true) {
+    if (calIdx < 0 || calIdx >= this.calendarDays.length) return;
+    this.currentCalIdx = calIdx;
+    const dateStr = this.calendarDays[calIdx];
+    const events = this.eventsByDate.get(dateStr);
+
+    if (!events) {
+      this._updateUI();
+      return;
+    }
+
+    let changed = false;
+    changed = this._revealNames(events.concepts, true, false) || changed;
+    changed = this._revealNames(events.models, true, true) || changed;
+    this.conceptCount += events.concepts.length;
+    this.modelCount += events.models.length;
+
+    if (changed) this._refreshGraph();
+
+    if (withAudio && (events.concepts.length > 0 || events.models.length > 0)) {
+      this.audio.playDay(events.concepts, events.models, this.nodeByName);
+    }
+
+    this._showBirthLabel(events);
+    this._updateUI();
+  }
+
+  _makeLink(name) {
+    const span = document.createElement('span');
+    span.textContent = name;
+    span.addEventListener('click', () => {
+      window.open('concepts.html?open=' + encodeURIComponent(name), '_blank');
+    });
+    return span;
+  }
+
+  _addCrawlLine(el, stream) {
+    stream.appendChild(el);
+    // Start at bottom of the container
+    const container = stream.getBoundingClientRect();
+    el.style.bottom = '0px';
+    el.style.opacity = '0.9';
+    this.crawlItems.push({ el, offset: 0 });
+  }
+
+  _showBirthLabel(events) {
+    const left = document.getElementById('crawl-left');
+    const right = document.getElementById('crawl-right');
+
+    // Models get their own prominent lines, alternating sides
+    for (const name of events.models) {
+      const el = document.createElement('div');
+      el.className = 'crawl-line model';
+      el.appendChild(this._makeLink(name));
+      const stream = this._crawlSide ? left : right;
+      this._crawlSide = !this._crawlSide;
+      this._addCrawlLine(el, stream);
+    }
+
+    // Split concepts between the two streams
+    if (events.concepts.length > 0) {
+      const mid = Math.ceil(events.concepts.length / 2);
+      const halves = [events.concepts.slice(0, mid), events.concepts.slice(mid)];
+      const streams = [left, right];
+
+      for (let s = 0; s < 2; s++) {
+        if (halves[s].length === 0) continue;
+        const el = document.createElement('div');
+        el.className = 'crawl-line';
+        halves[s].forEach((name, i) => {
+          if (i > 0) el.appendChild(document.createTextNode('  ·  '));
+          el.appendChild(this._makeLink(name));
+        });
+        this._addCrawlLine(el, streams[s]);
+      }
+    }
+  }
+
+  _updateUI() {
+    if (this.currentCalIdx >= 0 && this.currentCalIdx < this.calendarDays.length) {
+      document.getElementById('date-display').textContent = this.calendarDays[this.currentCalIdx];
+      const pct = (this.currentCalIdx / (this.calendarDays.length - 1)) * 100;
+      document.getElementById('progress-fill').style.width = pct + '%';
+    }
+    document.getElementById('c-concepts').textContent = this.conceptCount;
+    document.getElementById('c-models').textContent = this.modelCount;
+  }
+
+  _clearGlows() {
+    for (const g of this.glows) g.el.remove();
+    this.glows = [];
+    for (const c of this.crawlItems) c.el.remove();
+    this.crawlItems = [];
+  }
+
+  _updateCrawl() {
+    const maxTravel = window.innerHeight * 0.7;
+    const speed = 50; // pixels per second
+    const dt = 1 / 60; // approx frame time
+    for (let i = this.crawlItems.length - 1; i >= 0; i--) {
+      const c = this.crawlItems[i];
+      c.offset += speed * dt;
+      const progress = c.offset / maxTravel;
+      if (progress >= 1) {
+        c.el.remove();
+        this.crawlItems.splice(i, 1);
+      } else {
+        c.el.style.bottom = c.offset + 'px';
+        // Fade: full opacity in middle, fade at edges
+        const fade = progress < 0.05 ? progress / 0.05
+          : progress > 0.8 ? (1 - progress) / 0.2
+          : 1;
+        c.el.style.opacity = Math.max(0, fade * 0.9);
+      }
+    }
+  }
+
+  _drawIntensity() {
+    const canvas = document.getElementById('intensity');
+    const wrap = document.getElementById('progress-wrap');
+    const rect = wrap.getBoundingClientRect();
+    const w = Math.floor(rect.width);
+    const h = 24;
+    canvas.width = w;
+    canvas.height = h;
+
+    const totalDays = this.calendarDays.length;
+    if (totalDays === 0) return;
+
+    // Build date->index lookup
+    const dateIdx = {};
+    this.calendarDays.forEach((d, i) => { dateIdx[d] = i; });
+
+    // Bin events into pixel columns
+    const bins = new Float32Array(w);
+    const modelBins = new Float32Array(w);
+    for (const day of this.data.days) {
+      const calIdx = dateIdx[day.date];
+      if (calIdx === undefined) continue;
+      const col = Math.floor((calIdx / (totalDays - 1)) * (w - 1));
+      bins[col] += day.concepts.length + day.models.length;
+      modelBins[col] += day.models.length;
+    }
+
+    // Smooth with a small kernel for a nicer shape
+    const smooth = new Float32Array(w);
+    const smoothModel = new Float32Array(w);
+    const radius = Math.max(1, Math.floor(w / 150));
+    for (let i = 0; i < w; i++) {
+      let sum = 0, sumM = 0, count = 0;
+      for (let j = -radius; j <= radius; j++) {
+        const idx = i + j;
+        if (idx >= 0 && idx < w) {
+          sum += bins[idx];
+          sumM += modelBins[idx];
+          count++;
+        }
+      }
+      smooth[i] = sum / count;
+      smoothModel[i] = sumM / count;
+    }
+
+    const maxVal = Math.max(1, ...smooth);
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, w, h);
+
+    // Draw concept activity as subtle blue bars
+    for (let i = 0; i < w; i++) {
+      const norm = smooth[i] / maxVal;
+      if (norm < 0.01) continue;
+      const barH = Math.max(1, norm * (h - 2));
+      ctx.fillStyle = `rgba(126, 184, 218, ${0.15 + norm * 0.35})`;
+      ctx.fillRect(i, h - barH, 1, barH);
+    }
+
+    // Overlay model births as golden dots
+    for (let i = 0; i < w; i++) {
+      if (modelBins[i] === 0) continue; // use raw bins, not smoothed — exact positions
+      const count = modelBins[i];
+      const r = 3 + Math.min(count, 5) * 1.5;
+      ctx.beginPath();
+      ctx.arc(i, h - 2, r, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(218, 184, 126, ${0.6 + Math.min(count / 5, 0.4)})`;
+      ctx.fill();
+    }
+  }
+
+  _renderLoop() {
+    const loop = () => {
+      requestAnimationFrame(loop);
+
+      if (this.playing && this.data) {
+        const now = performance.now();
+        const dt = (now - this.lastTick) / 1000;
+        this.lastTick = now;
+        this.accumulator += dt * this.speed;
+
+        while (this.accumulator >= 1 && this.currentCalIdx < this.calendarDays.length - 1) {
+          this.accumulator -= 1;
+          this._advanceCalendarDay(this.currentCalIdx + 1);
+        }
+
+        if (this.currentCalIdx >= this.calendarDays.length - 1) {
+          this.playing = false;
+          document.getElementById('btn-play').textContent = '>';
+        }
+      }
+
+      // Update glow animations (always, even when paused — they fade on their own clock)
+      if (this.glows.length > 0) this._updateGlows();
+
+      // Update crawl scroll (only when playing)
+      if (this.playing) this._updateCrawl();
+    };
+    loop();
+  }
+}
+
+// ─── Init ───
+const ctrl = new GenesisController();
+ctrl.init();
+
+document.getElementById('start-overlay').addEventListener('click', () => ctrl.start());
+document.getElementById('btn-play').addEventListener('click', () => ctrl.togglePlay());
+document.getElementById('btn-speed').addEventListener('click', () => ctrl.cycleSpeed());
+document.getElementById('btn-mute').addEventListener('click', () => {
+  const muted = ctrl.audio.toggleMute();
+  document.getElementById('btn-mute').textContent = muted ? 'x' : 'vol';
+});
+document.getElementById('vol-slider').addEventListener('input', (e) => {
+  ctrl.audio.setVolume(e.target.value / 100);
+});
+document.getElementById('progress-wrap').addEventListener('click', (e) => {
+  const rect = e.currentTarget.getBoundingClientRect();
+  const fraction = (e.clientX - rect.left) / rect.width;
+  ctrl.scrubTo(Math.max(0, Math.min(1, fraction)));
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'INPUT') return;
+  switch (e.code) {
+    case 'Space':
+      e.preventDefault();
+      if (document.getElementById('start-overlay').style.display !== 'none') ctrl.start();
+      else ctrl.togglePlay();
+      break;
+    case 'ArrowRight': e.preventDefault(); ctrl.stepDay(1); break;
+    case 'ArrowLeft': e.preventDefault(); ctrl.stepDay(-1); break;
+    case 'Equal': case 'NumpadAdd': ctrl.cycleSpeed(); break;
+    case 'KeyM': ctrl.audio.toggleMute(); break;
+  }
+});
+</script>
+</body>
+</html>

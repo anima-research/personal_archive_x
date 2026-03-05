@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "tweet-archive": {
+      "command": "python3",
+      "args": ["mcp_server/server.py"],
+      "env": {}
+    }
+  }
+}

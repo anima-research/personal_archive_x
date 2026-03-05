@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Embeddings - archive</title>
+<link rel="stylesheet" href="tweet-styles.css?v=2">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: #0a0a0f; color: #e0e0e0; font-family: 'SF Mono', 'Fira Code', monospace; overflow: hidden; }
+
+  /* Sub-tabs */
+  #sub-tabs {
+    position: fixed; top: 48px; left: 0; right: 0;
+    height: 40px; z-index: 100;
+    display: flex; align-items: center;
+    padding: 0 20px; gap: 4px;
+    background: rgba(10, 10, 20, 0.9);
+    border-bottom: 1px solid #222;
+  }
+  .sub-tab {
+    background: transparent; border: 1px solid transparent;
+    color: #888; padding: 5px 14px; font-family: inherit;
+    font-size: 12px; border-radius: 4px; cursor: pointer;
+  }
+  .sub-tab:hover { border-color: #555; color: #ccc; }
+  .sub-tab.active { border-color: #7eb8da; color: #7eb8da; background: rgba(126, 184, 218, 0.1); }
+
+  /* List view */
+  #cluster-list {
+    position: fixed; top: 88px; left: 0; right: 0; bottom: 0;
+    background: #0a0a0f; overflow-y: auto; padding: 24px 30px 30px 30px;
+    z-index: 1;
+    transition: right 0.2s ease;
+  }
+  #cluster-list.panel-open { right: 420px; }
+
+  /* 3D view */
+  #cluster-3d {
+    display: none;
+    width: 100vw; height: calc(100vh - 88px);
+    margin-top: 88px;
+  }
+  #cluster-3d.active { display: block; }
+
+  .tweet-cluster-card {
+    background: rgba(20, 20, 30, 0.7);
+    border: 1px solid #333; border-radius: 8px;
+    margin-bottom: 12px; overflow: hidden;
+  }
+  .tweet-cluster-card:hover { border-color: #555; }
+  .tweet-cluster-header {
+    display: flex; align-items: center; gap: 12px;
+    padding: 14px 16px; cursor: pointer;
+  }
+  .tweet-cluster-size {
+    font-size: 20px; font-weight: bold; color: #7eb8da; min-width: 50px;
+  }
+  .tweet-cluster-concepts { flex: 1; font-size: 13px; color: #aaa; }
+  .tweet-cluster-concepts .main { color: #e0e0e0; }
+
+  /* Panel */
+  #panel {
+    position: fixed; top: 48px; right: 0; width: 420px; height: calc(100vh - 48px);
+    background: rgba(10, 10, 20, 0.95); border-left: 1px solid #333;
+    padding: 20px; overflow-y: auto; transform: translateX(100%);
+    transition: transform 0.2s ease; z-index: 10;
+  }
+  #panel.open { transform: translateX(0); }
+  #panel h2 { color: #7eb8da; margin-bottom: 8px; font-size: 18px; }
+  #panel .meta { color: #888; font-size: 12px; margin-bottom: 16px; }
+  #panel .tweet-card {
+    border-radius: 0; border: none; border-left: 2px solid #333;
+    padding: 8px 12px; margin: 8px 0; background: transparent;
+  }
+  #panel .tweet-card:hover {
+    border-left-color: #7eb8da; background: rgba(126, 184, 218, 0.05);
+  }
+  #panel .tweet-card .tweet-images img { max-height: 150px; }
+  #panel .close {
+    position: absolute; top: 12px; right: 12px; cursor: pointer;
+    color: #666; font-size: 20px;
+  }
+  #panel .close:hover { color: #fff; }
+  #panel .filter-summary { font-size: 11px; color: #666; margin-bottom: 8px; }
+</style>
+</head>
+<body>
+<script src="nav.js?v=3"></script>
+
+<div id="sub-tabs">
+  <button class="sub-tab active" data-view="list">HDBSCAN Clusters</button>
+  <button class="sub-tab" data-view="3d">Embedding Space</button>
+</div>
+
+<div id="cluster-list"></div>
+<div id="cluster-3d"></div>
+
+<div id="panel">
+  <span class="close" onclick="closePanel()">&times;</span>
+  <h2 id="panel-title"></h2>
+  <div class="meta" id="panel-meta"></div>
+  <div class="filter-summary" id="panel-filter-summary"></div>
+  <div id="panel-tweets"></div>
+</div>
+
+<script src="https://unpkg.com/3d-force-graph@1"></script>
+
+<script type="module">
+import { renderTweet, renderQuotedTweetNested, initImageModal, openImageModal } from './tweet-renderer.js?v=5';
+
+const _base = window.location.origin;
+const safeFetch = (url, opts) => fetch(url.startsWith('http') ? url : new URL(url, _base).href, opts);
+
+initImageModal();
+
+let tweetClusterData = { clusters: [], tweet_count: 0, noise_count: 0 };
+let clusterGraphInstance = null;
+
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = text;
+  return div.innerHTML;
+}
+
+// === Load data ===
+
+async function loadTweetClusters() {
+  try {
+    const response = await safeFetch('cluster_data.json');
+    tweetClusterData = await response.json();
+  } catch (e) {
+    console.error('Failed to load tweet cluster data:', e);
+    tweetClusterData = { clusters: [], tweet_count: 0, noise_count: 0 };
+  }
+}
+
+// === Panel ===
+
+async function openTweetClusterPanel(cluster) {
+  const panel = document.getElementById('panel');
+  const concepts = cluster.top_concepts || [];
+  const title = cluster.auto_name || concepts[0] || `Cluster ${cluster.id}`;
+
+  document.getElementById('panel-title').textContent = title;
+  document.getElementById('panel-meta').textContent =
+    `${cluster.size} tweets · emergent pattern` +
+    (concepts.length > 1 ? ` · also: ${concepts.slice(1, 4).join(', ')}` : '');
+
+  const tweetsDiv = document.getElementById('panel-tweets');
+  const summaryDiv = document.getElementById('panel-filter-summary');
+  summaryDiv.textContent = 'all tweets in cluster (closest to centroid first)';
+
+  const tweets = cluster.archetypal_tweets || [];
+  tweetsDiv.innerHTML = '<div style="color:#555">loading...</div>';
+  panel.classList.add('open');
+  document.getElementById('cluster-list').classList.add('panel-open');
+
+  if (tweets.length === 0) {
+    tweetsDiv.innerHTML = '<div style="color:#555">no tweets in cluster</div>';
+    return;
+  }
+
+  let fullTweets = [];
+  const BATCH = 200;
+  try {
+    const byId = {};
+    for (let i = 0; i < tweets.length; i += BATCH) {
+      const batch = tweets.slice(i, i + BATCH);
+      const ids = batch.map(t => t.id).join(',');
+      const resp = await safeFetch(`/api/tweets?ids=${ids}`);
+      const data = await resp.json();
+      data.tweets.forEach(t => { byId[t.id] = t; });
+    }
+    fullTweets = tweets.map(t => byId[t.id]).filter(Boolean);
+  } catch (e) {
+    fullTweets = tweets;
+  }
+
+  tweetsDiv.innerHTML = '';
+  fullTweets.forEach(t => {
+    const nestedContent = t.quoted_tweet ? renderQuotedTweetNested(t.quoted_tweet) : '';
+    const html = renderTweet(t, {
+      compact: true, showAvatar: false, showImages: true,
+      showConcepts: true, showFooter: false, showTranscriptions: false,
+      nestedContent
+    });
+    const div = document.createElement('div');
+    div.innerHTML = html;
+    const card = div.firstElementChild;
+    card.addEventListener('click', (e) => {
+      const selection = window.getSelection();
+      if (selection && selection.toString().length > 0) return;
+      const actionEl = e.target.closest('[data-action]');
+      if (!actionEl) { window.open(`tweet.html?id=${t.id}`, '_blank'); return; }
+      const action = actionEl.dataset.action;
+      if (action === 'open-concept') {
+        e.stopPropagation();
+        if (actionEl.dataset.concept) window.location.href = `concepts.html?open=${encodeURIComponent(actionEl.dataset.concept)}`;
+      } else if (action === 'open-model') {
+        e.stopPropagation();
+        if (actionEl.dataset.concept) window.location.href = `search.html?concept=${encodeURIComponent(actionEl.dataset.concept)}`;
+      } else if (action === 'open-image') { e.stopPropagation(); openImageModal(actionEl.dataset.src); }
+      else if (action === 'view-tweet') { window.open(`tweet.html?id=${t.id}`, '_blank'); }
+    });
+    tweetsDiv.appendChild(card);
+  });
+}
+
+function closePanel() {
+  document.getElementById('panel').classList.remove('open');
+  document.getElementById('cluster-list').classList.remove('panel-open');
+}
+window.closePanel = closePanel;
+
+// === Render list view ===
+
+function renderClusterList() {
+  const container = document.getElementById('cluster-list');
+  const assigned = tweetClusterData.tweet_count;
+  const noise = tweetClusterData.noise_count;
+  const total = assigned + noise;
+
+  container.innerHTML = `
+    <h2 style="color:#7eb8da;margin-bottom:8px;">
+      ${tweetClusterData.clusters.length} HDBSCAN Tweet Clusters
+    </h2>
+    <p style="color:#666;font-size:12px;margin-bottom:12px;">
+      Density-based clustering (HDBSCAN) on tweet embeddings (Gemini gemini-embedding-001).
+      Each cluster is a group of semantically similar tweets, found automatically in embedding space
+      without reference to human-assigned concepts.
+      ${assigned.toLocaleString()} tweets assigned (${(100*assigned/total).toFixed(0)}%),
+      ${noise.toLocaleString()} noise points.
+    </p>
+    <p style="font-size:11px;margin-bottom:20px;">
+      <span style="color:#ff6644;">● unnamed</span>
+      <span style="color:#888;margin:0 8px;">→</span>
+      <span style="color:#ddcc44;">● partial</span>
+      <span style="color:#888;margin:0 8px;">→</span>
+      <span style="color:#44ddaa;">● mapped</span>
+      <span style="color:#666;margin-left:12px;">(nearest concept similarity)</span>
+    </p>`;
+
+  tweetClusterData.clusters.forEach(cluster => {
+    const concepts = cluster.top_concepts || [];
+    const autoName = cluster.auto_name;
+    const autoSim = cluster.auto_name_similarity || 0;
+    const mainConcept = autoName || concepts[0] || 'unnamed';
+    const otherConcepts = concepts.filter(c => c !== autoName).slice(0, 3).join(', ');
+
+    const allSims = tweetClusterData.clusters.map(c => c.auto_name_similarity || 0);
+    const minSim = Math.min(...allSims), maxSim = Math.max(...allSims);
+    const range = maxSim - minSim || 0.1;
+    const t = Math.max(0, Math.min(1, (autoSim - minSim) / range));
+    const nameColor = t < 0.33 ? '#ff6644' : t < 0.66 ? '#ddcc44' : '#44ddaa';
+    const simLabel = `<span style="color:${nameColor};font-size:10px;margin-left:6px;">(${(autoSim*100).toFixed(0)}%)</span>`;
+
+    const card = document.createElement('div');
+    card.className = 'tweet-cluster-card';
+    card.innerHTML = `
+      <div class="tweet-cluster-header">
+        <span class="tweet-cluster-size">${cluster.size}</span>
+        <div class="tweet-cluster-concepts">
+          <span class="main" style="color:${nameColor};">${escapeHtml(mainConcept)}</span>${simLabel}
+          ${otherConcepts ? `<span style="color:#666;"> · ${escapeHtml(otherConcepts)}</span>` : ''}
+        </div>
+      </div>`;
+    card.querySelector('.tweet-cluster-header').addEventListener('click', () => openTweetClusterPanel(cluster));
+    container.appendChild(card);
+  });
+}
+
+// === Render 3D view ===
+
+function renderCluster3D() {
+  const container = document.getElementById('cluster-3d');
+
+  if (!clusterGraphInstance) {
+    clusterGraphInstance = ForceGraph3D()(container)
+      .backgroundColor('#0a0a0f')
+      .nodeLabel(n => {
+        const name = n.auto_name || n.top_concepts?.[0] || 'unnamed';
+        const others = (n.top_concepts || []).filter(c => c !== n.auto_name).slice(0, 3).join(', ');
+        return `<div style="background:rgba(0,0,0,0.8);padding:8px;border-radius:4px;max-width:300px;">
+          <strong>${name}</strong> (${n.size} tweets)<br>
+          ${others ? `<span style="color:#aaa;">${others}</span>` : ''}
+        </div>`;
+      })
+      .nodeVal(n => Math.pow(Math.log2(n.size + 0.01), 5) / 100)
+      .nodeColor(n => {
+        const sim = n.auto_name_similarity || 0.5;
+        const allSims = tweetClusterData.clusters.map(c => c.auto_name_similarity || 0);
+        const minSim = Math.min(...allSims), maxSim = Math.max(...allSims);
+        const range = maxSim - minSim || 0.1;
+        const t = Math.max(0, Math.min(1, (sim - minSim) / range));
+        if (t < 0.33) { const s = t / 0.33; return `rgb(255, ${Math.round(s * 160)}, 50)`; }
+        else if (t < 0.66) { const s = (t - 0.33) / 0.33; return `rgb(${Math.round(255 - s * 200)}, ${Math.round(160 + s * 60)}, 50)`; }
+        else { const s = (t - 0.66) / 0.34; return `rgb(50, ${Math.round(220 - s * 40)}, ${Math.round(50 + s * 205)})`; }
+      })
+      .nodeOpacity(0.9)
+      .onNodeClick(n => {
+        const cluster = tweetClusterData.clusters.find(c => c.id === n.id);
+        if (cluster) openTweetClusterPanel(cluster);
+      })
+      .warmupTicks(0)
+      .cooldownTicks(0);
+  }
+
+  const nodes = tweetClusterData.clusters.map(c => ({
+    id: c.id, size: c.size, top_concepts: c.top_concepts,
+    auto_name: c.auto_name, auto_name_similarity: c.auto_name_similarity,
+    fx: c.x, fy: c.y, fz: c.z
+  }));
+
+  clusterGraphInstance.graphData({ nodes, links: [] });
+  clusterGraphInstance.resumeAnimation();
+}
+
+// === Sub-tab switching ===
+
+let currentSubView = 'list';
+
+document.querySelectorAll('.sub-tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    const view = tab.dataset.view;
+    if (view === currentSubView) return;
+    currentSubView = view;
+    document.querySelectorAll('.sub-tab').forEach(t => t.classList.remove('active'));
+    tab.classList.add('active');
+
+    document.getElementById('cluster-list').style.display = view === 'list' ? 'block' : 'none';
+    document.getElementById('cluster-3d').classList.toggle('active', view === '3d');
+
+    if (view === 'list') {
+      if (clusterGraphInstance) clusterGraphInstance.pauseAnimation();
+    } else {
+      renderCluster3D();
+    }
+  });
+});
+
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePanel(); });
+
+// === Init ===
+
+loadTweetClusters().then(() => {
+  renderClusterList();
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('view') === '3d') {
+    const tab = document.querySelector('.sub-tab[data-view="3d"]');
+    if (tab) tab.click();
+  }
+});
+</script>
+</body>
+</html>

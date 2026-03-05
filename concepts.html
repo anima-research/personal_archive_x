@@ -1,0 +1,861 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Concepts - archive</title>
+<link rel="stylesheet" href="tweet-styles.css?v=2">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: #0a0a0f; color: #e0e0e0; font-family: 'SF Mono', 'Fira Code', monospace; overflow: hidden; }
+
+  #graph { width: 100vw; height: calc(100vh - 48px); margin-top: 48px; }
+
+  /* Sub-tabs (below nav bar) */
+  #sub-tabs {
+    position: fixed; top: 48px; left: 0; right: 0;
+    height: 40px; z-index: 100;
+    display: flex; align-items: center;
+    padding: 0 20px; gap: 4px;
+    background: rgba(10, 10, 20, 0.9);
+    border-bottom: 1px solid #222;
+  }
+  .sub-tab {
+    background: transparent; border: 1px solid transparent;
+    color: #888; padding: 5px 14px; font-family: inherit;
+    font-size: 12px; border-radius: 4px; cursor: pointer;
+  }
+  .sub-tab:hover { border-color: #555; color: #ccc; }
+  .sub-tab.active { border-color: #7eb8da; color: #7eb8da; background: rgba(126, 184, 218, 0.1); }
+
+  /* Controls bar */
+  #controls {
+    position: fixed; top: 96px; left: 20px; z-index: 10;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  #controls input, #controls select {
+    background: rgba(20, 20, 30, 0.9); border: 1px solid #333;
+    color: #e0e0e0; padding: 6px 10px; font-family: inherit;
+    font-size: 12px; border-radius: 4px; outline: none;
+  }
+  #controls input:focus, #controls select:focus { border-color: #7eb8da; }
+  #controls input::placeholder { color: #555; }
+  #search { width: 280px; font-size: 13px; padding: 8px 14px; }
+
+  #filters {
+    display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+    max-width: 520px;
+  }
+  #filters select { width: 90px; }
+  #tag-filters {
+    display: flex; gap: 6px;
+  }
+  #tag-filters .tag-input-wrap { position: relative; }
+  #tag-filters .filter-input { width: 135px; }
+  #filters label {
+    font-size: 11px; color: #888; cursor: pointer;
+    display: flex; align-items: center; gap: 4px;
+    background: rgba(20, 20, 30, 0.9); border: 1px solid #333;
+    padding: 5px 8px; border-radius: 4px;
+  }
+  #filters label:hover { border-color: #555; }
+  #filters label input[type="checkbox"] { accent-color: #7eb8da; }
+  #clear-filters {
+    font-size: 10px; color: #da7e7e; cursor: pointer;
+    background: none; border: 1px solid rgba(218, 126, 126, 0.3);
+    font-family: inherit; padding: 3px 8px; border-radius: 3px;
+    display: none;
+  }
+  #clear-filters:hover { border-color: #da7e7e; color: #fff; }
+
+  /* Graph controls */
+  #graph-controls {
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+    margin-top: 8px; padding-top: 8px; border-top: 1px solid #333;
+  }
+  #graph-controls label {
+    font-size: 11px; color: #888; display: flex; align-items: center; gap: 6px;
+  }
+  #graph-controls input[type="range"] { width: 100px; accent-color: #7eb8da; }
+  #graph-controls .value { color: #7eb8da; min-width: 36px; }
+
+  /* Tag chips for include/exclude */
+  .tag-chips { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 4px; }
+  .tag-chip {
+    font-size: 10px; padding: 2px 6px; border-radius: 3px;
+    cursor: pointer; display: flex; align-items: center; gap: 3px;
+  }
+  .tag-chip.include { background: rgba(126, 218, 152, 0.2); color: #7eda98; border: 1px solid rgba(126, 218, 152, 0.3); }
+  .tag-chip.exclude { background: rgba(218, 126, 126, 0.2); color: #da7e7e; border: 1px solid rgba(218, 126, 126, 0.3); }
+  .tag-chip .remove { opacity: 0.6; }
+  .tag-chip .remove:hover { opacity: 1; }
+
+  /* Autocomplete dropdown */
+  .autocomplete-list {
+    position: absolute; background: rgba(20, 20, 30, 0.98);
+    border: 1px solid #444; border-radius: 4px; max-height: 200px;
+    overflow-y: auto; z-index: 100; font-size: 12px;
+  }
+  .autocomplete-list div { padding: 4px 10px; cursor: pointer; color: #ccc; }
+  .autocomplete-list div:hover, .autocomplete-list div.active {
+    background: rgba(126, 184, 218, 0.15); color: #fff;
+  }
+
+  /* Panel */
+  #panel {
+    position: fixed; top: 48px; right: 0; width: 420px; height: calc(100vh - 48px);
+    background: rgba(10, 10, 20, 0.95); border-left: 1px solid #333;
+    padding: 20px; overflow-y: auto; transform: translateX(100%);
+    transition: transform 0.2s ease; z-index: 10;
+  }
+  #panel.open { transform: translateX(0); }
+  #panel h2 { color: #7eb8da; margin-bottom: 8px; font-size: 18px; }
+  #panel .meta { color: #888; font-size: 12px; margin-bottom: 16px; }
+  #panel .tweet-card {
+    border-radius: 0; border: none; border-left: 2px solid #333;
+    padding: 8px 12px; margin: 8px 0; background: transparent;
+  }
+  #panel .tweet-card:hover {
+    border-left-color: #7eb8da; background: rgba(126, 184, 218, 0.05);
+  }
+  #panel .tweet-card .tweet-images img { max-height: 150px; }
+  #panel .close {
+    position: absolute; top: 12px; right: 12px; cursor: pointer;
+    color: #666; font-size: 20px;
+  }
+  #panel .close:hover { color: #fff; }
+  #panel .filter-summary { font-size: 11px; color: #666; margin-bottom: 8px; }
+
+  #info {
+    position: fixed; bottom: 20px; left: 20px; font-size: 12px;
+    color: #555; z-index: 10;
+  }
+  #info span { color: #7eb8da; }
+
+  /* Clusters view */
+  #clusters-view {
+    display: none;
+    position: fixed; top: 88px; left: 0; right: 0; bottom: 0;
+    background: #0a0a0f; overflow-y: auto; padding: 24px 30px 30px 30px;
+    z-index: 1;
+    transition: right 0.2s ease;
+  }
+  #clusters-view.active { display: block; }
+  #clusters-view.panel-open { right: 420px; }
+  .cluster-group {
+    margin-bottom: 24px; border: 1px solid #222; border-radius: 8px;
+    background: rgba(20, 20, 30, 0.5);
+  }
+  .cluster-header {
+    display: flex; align-items: center; gap: 12px; padding: 12px 16px;
+    cursor: pointer; border-bottom: 1px solid #222;
+  }
+  .cluster-header:hover { background: rgba(126, 184, 218, 0.05); }
+  .cluster-swatch { width: 16px; height: 16px; border-radius: 3px; flex-shrink: 0; }
+  .cluster-title { color: #ccc; font-size: 14px; }
+  .cluster-size { color: #666; font-size: 12px; margin-left: auto; }
+  .cluster-concepts { display: none; padding: 12px 16px; flex-wrap: wrap; gap: 6px; }
+  .cluster-concepts.open { display: flex; }
+  .cluster-concept {
+    font-size: 12px; color: #aaa; background: rgba(255,255,255,0.05);
+    padding: 4px 10px; border-radius: 4px; cursor: pointer; border: 1px solid transparent;
+  }
+  .cluster-concept:hover { color: #fff; border-color: #555; background: rgba(126, 184, 218, 0.1); }
+  .cluster-concept .count { color: #666; margin-left: 4px; }
+</style>
+</head>
+<body>
+<script src="nav.js?v=3"></script>
+
+<div id="sub-tabs">
+  <button class="sub-tab active" data-view="map">Map</button>
+  <button class="sub-tab" data-view="louvain">Louvain Clusters</button>
+</div>
+
+<div id="graph"></div>
+<div id="clusters-view"></div>
+
+<div id="controls">
+  <input type="text" id="search" placeholder="go to concept... ( / )" />
+  <div id="filters">
+    <select id="filter-year"><option value="">year</option></select>
+    <select id="filter-type">
+      <option value="">all types</option>
+      <option value="standalone">standalone</option>
+      <option value="reply">replies</option>
+      <option value="note">notes</option>
+    </select>
+    <label><input type="checkbox" id="filter-images"> images</label>
+    <button id="clear-filters">clear all</button>
+  </div>
+  <div id="tag-filters">
+    <div class="tag-input-wrap">
+      <input type="text" class="filter-input" id="filter-include" placeholder="+ include tag..." />
+    </div>
+    <div class="tag-input-wrap">
+      <input type="text" class="filter-input" id="filter-exclude" placeholder="- exclude tag..." />
+    </div>
+  </div>
+  <div class="tag-chips" id="active-chips"></div>
+  <div id="graph-controls">
+    <label>
+      edges: top <span class="value" id="edge-pct-val">5</span>%
+      <input type="range" id="edge-threshold" min="1" max="100" value="5" />
+    </label>
+  </div>
+</div>
+
+<div id="panel">
+  <span class="close" onclick="closePanel()">&times;</span>
+  <h2 id="panel-title"></h2>
+  <div class="meta" id="panel-meta"></div>
+  <div class="filter-summary" id="panel-filter-summary"></div>
+  <div id="panel-tweets"></div>
+</div>
+
+<div id="info">
+  <span id="node-count">0</span> concepts &middot;
+  <span id="link-count">0</span> connections &middot;
+  click node to explore
+</div>
+
+<script src="https://unpkg.com/3d-force-graph@1"></script>
+
+<script type="module">
+import { renderTweet, renderQuotedTweetNested, escapeHtml as sharedEscapeHtml, initImageModal, openImageModal, setCuratorMode, removeCuratorTag } from './tweet-renderer.js?v=5';
+
+const _base = window.location.origin;
+const safeFetch = (url, opts) => fetch(url.startsWith('http') ? url : new URL(url, _base).href, opts);
+
+initImageModal();
+
+// Curator mode
+function initCuratorForPage() {
+  const state = window.__archive_curator;
+  if (state && state.active) setCuratorMode(true, state.key);
+}
+window.addEventListener('curator-ready', (e) => {
+  setCuratorMode(true, e.detail.key);
+});
+initCuratorForPage();
+
+let graphInstance = null;
+let graphData = { nodes: [], links: [] };
+let nodeByName = {};
+let currentNode = null;
+let currentTweets = [];
+let allTweets = [];
+let isFiltered = false;
+// searchQuery removed — search field now opens concepts directly
+let _filteredMaxWeight = 1;
+
+const colors = [
+  '#e6194b', '#3cb44b', '#ffe119', '#4363d8', '#f58231',
+  '#911eb4', '#46f0f0', '#f032e6', '#bcf60c', '#fabebe',
+  '#008080', '#e6beff', '#9a6324', '#fffac8', '#800000',
+  '#aaffc3', '#808000', '#ffd8b1', '#000075', '#808080',
+  '#7eb8da', '#da7e7e', '#7eda98', '#dac07e', '#b07eda',
+  '#da7eb8', '#7edac0', '#a0da7e', '#7e98da', '#da987e',
+  '#c07eda'
+];
+let maxWeight = 1;
+let edgeThresholdPct = 5;
+let edgeWeightThreshold = 0;
+
+let filters = {
+  year: '', type: '', images: false,
+  includeTags: [], excludeTags: [],
+};
+
+function hasActiveFilters() {
+  return filters.year || filters.type || filters.images ||
+         filters.includeTags.length || filters.excludeTags.length;
+}
+
+// === Node/Link accessor functions ===
+
+function getNodeVal(n) {
+  const s = isFiltered ? n._filteredSize : n.size;
+  const logBase = Math.log2(Math.max(s, 1) + 1);
+  return Math.pow(0.1 + logBase * 0.8, 3)/100;
+}
+
+function getNodeColor(n) {
+  const cluster = n.cluster !== undefined ? n.cluster : 0;
+  return colors[cluster % colors.length];
+}
+
+function getNodeVisibility(n) { return isFiltered ? n._filteredSize > 0 : true; }
+
+function getNodeLabel(n) {
+  const cluster = n.cluster !== undefined ? ` · cluster ${n.cluster}` : '';
+  if (isFiltered) return `${n.name} (${n._filteredSize}/${n.size} tweets)${cluster}`;
+  return `${n.name} (${n.size} tweets)${cluster}`;
+}
+
+function getLinkWidth(l) {
+  const w = isFiltered ? l._filteredWeight : (l.weight || 1);
+  const mw = isFiltered ? Math.max(1, _filteredMaxWeight) : maxWeight;
+  return Math.max(0.3, (w / mw) * 4);
+}
+
+function getLinkColor() { return isFiltered ? 'rgba(140, 180, 255, 0.25)' : 'rgba(100, 130, 180, 0.15)'; }
+
+function getLinkVisibility(l) {
+  const w = isFiltered ? l._filteredWeight : (l.weight || 1);
+  if (w < edgeWeightThreshold) return false;
+  return isFiltered ? l._filteredWeight > 0 : true;
+}
+
+// === Load graph ===
+
+async function loadGraph() {
+  try {
+    const resp = await safeFetch('graph_data.json?' + Date.now());
+    graphData = await resp.json();
+  } catch (e) {
+    graphData = { nodes: [], links: [] };
+  }
+
+  allTweets = graphData.tweets || [];
+  nodeByName = {};
+  graphData.nodes.forEach(n => { nodeByName[n.name] = n; });
+
+  document.getElementById('node-count').textContent = graphData.nodes.length;
+  document.getElementById('link-count').textContent = graphData.links.length;
+
+  if (graphData.nodes.length === 0) return;
+
+  const years = new Set();
+  allTweets.forEach(t => years.add(t.y));
+  if (years.size === 0) { for (let y = 2019; y <= 2026; y++) years.add(y); }
+  const yearSelect = document.getElementById('filter-year');
+  [...years].sort().forEach(y => {
+    const opt = document.createElement('option');
+    opt.value = y; opt.textContent = y;
+    yearSelect.appendChild(opt);
+  });
+
+  maxWeight = graphData.links.length > 0
+    ? graphData.links.reduce((max, l) => Math.max(max, l.weight || 1), 1) : 1;
+
+  graphData.nodes.forEach(n => { n._filteredSize = n.size; });
+  graphData.links.forEach(l => { l._filteredWeight = l.weight; });
+
+  graphInstance = ForceGraph3D()(document.getElementById('graph'))
+    .graphData(graphData)
+    .backgroundColor('#0a0a0f')
+    .nodeLabel(getNodeLabel)
+    .nodeVal(getNodeVal)
+    .nodeColor(getNodeColor)
+    .nodeOpacity(0.9)
+    .nodeVisibility(getNodeVisibility)
+    .linkWidth(getLinkWidth)
+    .linkColor(getLinkColor)
+    .linkVisibility(getLinkVisibility)
+    .linkOpacity(0.4)
+    .onNodeClick(async (node) => { navigateToConcept(node.name); })
+    .onNodeHover(node => { document.body.style.cursor = node ? 'pointer' : 'default'; })
+    .enableNodeDrag(false)
+    .warmupTicks(0)
+    .cooldownTicks(0);
+
+  computeEdgeThreshold();
+  refreshGraphVisuals();
+  updateInfoBar();
+}
+
+function computeEdgeThreshold() {
+  const weights = graphData.links
+    .map(l => isFiltered ? l._filteredWeight : (l.weight || 1))
+    .filter(w => w > 0)
+    .sort((a, b) => a - b);
+  if (weights.length === 0) { edgeWeightThreshold = 0; return; }
+  const cutoffIdx = Math.floor(weights.length * (100 - edgeThresholdPct) / 100);
+  edgeWeightThreshold = weights[Math.min(cutoffIdx, weights.length - 1)];
+}
+
+function updateForceParams() {
+  if (!graphInstance) return;
+  computeEdgeThreshold();
+  refreshGraphVisuals();
+  updateInfoBar();
+}
+
+let lastClusterUpdate = 0;
+function updateClusterForce() {
+  if (!graphInstance) return;
+  const now = Date.now();
+  if (now - lastClusterUpdate < 100) return;
+  lastClusterUpdate = now;
+
+  const baseDistance = 120;
+  const linkForce = graphInstance.d3Force('link');
+  if (!linkForce) return;
+
+  linkForce
+    .distance(link => {
+      const w = isFiltered ? link._filteredWeight : (link.weight || 1);
+      if (w < edgeWeightThreshold) return 300;
+      const mw = isFiltered ? Math.max(1, _filteredMaxWeight) : maxWeight;
+      return baseDistance / (1 + (w / mw) * 3);
+    })
+    .strength(link => {
+      const w = isFiltered ? link._filteredWeight : (link.weight || 1);
+      if (w < edgeWeightThreshold) return 0;
+      const mw = isFiltered ? Math.max(1, _filteredMaxWeight) : maxWeight;
+      return 0.2 + (w / mw) * 0.8;
+    });
+
+  graphInstance.d3ReheatSimulation();
+}
+
+// === Filtering ===
+
+function updateGraphFilter() {
+  isFiltered = hasActiveFilters();
+  document.getElementById('clear-filters').style.display = isFiltered ? 'inline-block' : 'none';
+
+  if (!isFiltered) {
+    graphData.nodes.forEach(n => { n._filteredSize = n.size; });
+    graphData.links.forEach(l => { l._filteredWeight = l.weight; });
+    _filteredMaxWeight = maxWeight;
+  } else {
+    const filtered = allTweets.filter(t => {
+      if (filters.year && String(t.y) !== filters.year) return false;
+      if (filters.type === 'standalone' && (t.rt || t.rp)) return false;
+      if (filters.type === 'reply' && !t.rp) return false;
+      if (filters.type === 'note' && !t.nt) return false;
+      if (filters.images && !t.im) return false;
+      if (filters.includeTags.length) {
+        const cs = new Set([...(t.c || []), ...(t.m || [])]);
+        for (const tag of filters.includeTags) if (!cs.has(tag)) return false;
+      }
+      if (filters.excludeTags.length) {
+        const cs = new Set([...(t.c || []), ...(t.m || [])]);
+        for (const tag of filters.excludeTags) if (cs.has(tag)) return false;
+      }
+      return true;
+    });
+
+    const counts = {};
+    const cooc = {};
+    filtered.forEach(t => {
+      const graphConcepts = [...(t.c || []), ...(t.m || [])].filter(name => nodeByName[name]);
+      graphConcepts.forEach(name => { counts[name] = (counts[name] || 0) + 1; });
+      for (let i = 0; i < graphConcepts.length; i++) {
+        const a = nodeByName[graphConcepts[i]];
+        for (let j = i + 1; j < graphConcepts.length; j++) {
+          const b = nodeByName[graphConcepts[j]];
+          if (!a || !b) continue;
+          const lo = Math.min(a.id, b.id), hi = Math.max(a.id, b.id);
+          cooc[`${lo}_${hi}`] = (cooc[`${lo}_${hi}`] || 0) + 1;
+        }
+      }
+    });
+
+    graphData.nodes.forEach(n => { n._filteredSize = counts[n.name] || 0; });
+    _filteredMaxWeight = 1;
+    graphData.links.forEach(l => {
+      const sid = typeof l.source === 'object' ? l.source.id : l.source;
+      const tid = typeof l.target === 'object' ? l.target.id : l.target;
+      const lo = Math.min(sid, tid), hi = Math.max(sid, tid);
+      l._filteredWeight = cooc[`${lo}_${hi}`] || 0;
+      if (l._filteredWeight > _filteredMaxWeight) _filteredMaxWeight = l._filteredWeight;
+    });
+  }
+
+  refreshGraphVisuals();
+  updateInfoBar();
+  if (graphInstance) { computeEdgeThreshold(); updateClusterForce(); }
+}
+
+function refreshGraphVisuals() {
+  if (!graphInstance) return;
+  graphInstance
+    .nodeVisibility(getNodeVisibility).nodeVal(getNodeVal)
+    .nodeColor(getNodeColor).nodeLabel(getNodeLabel)
+    .linkVisibility(getLinkVisibility).linkWidth(getLinkWidth).linkColor(getLinkColor);
+}
+
+function updateInfoBar() {
+  const visibleNodes = isFiltered
+    ? graphData.nodes.filter(n => n._filteredSize > 0).length
+    : graphData.nodes.length;
+  const visibleLinks = graphData.links.filter(l => {
+    const w = isFiltered ? l._filteredWeight : (l.weight || 1);
+    if (w < edgeWeightThreshold) return false;
+    return isFiltered ? l._filteredWeight > 0 : true;
+  }).length;
+  const totalLinks = isFiltered
+    ? graphData.links.filter(l => l._filteredWeight > 0).length
+    : graphData.links.length;
+  if (isFiltered || edgeThresholdPct < 100) {
+    document.getElementById('node-count').textContent = `${visibleNodes}/${graphData.nodes.length}`;
+    document.getElementById('link-count').textContent = `${visibleLinks}/${totalLinks}`;
+  } else {
+    document.getElementById('node-count').textContent = graphData.nodes.length;
+    document.getElementById('link-count').textContent = graphData.links.length;
+  }
+}
+
+// === Navigation ===
+
+function navigateToConcept(name) {
+  const node = nodeByName[name];
+  if (!node) { openPanel({ name, size: '?' }); return; }
+  openPanel(node);
+  if (node.x !== undefined && node.y !== undefined && node.z !== undefined) {
+    const distance = 200;
+    const distRatio = 1 + distance / Math.hypot(node.x, node.y, node.z);
+    graphInstance.cameraPosition(
+      { x: node.x * distRatio, y: node.y * distRatio, z: node.z * distRatio },
+      node, 1000
+    );
+  }
+}
+
+async function openPanel(node) {
+  currentNode = node;
+  const panel = document.getElementById('panel');
+  document.getElementById('panel-title').textContent = node.name;
+  const sizeText = isFiltered && node._filteredSize !== undefined
+    ? `${node._filteredSize}/${node.size} tweets (filtered)`
+    : `${node.size} tweets`;
+  const clusterText = node.cluster !== undefined ? ` · cluster ${node.cluster}` : '';
+  document.getElementById('panel-meta').textContent =
+    sizeText + clusterText + (node.description ? ` — ${node.description}` : '');
+
+  const tweetsDiv = document.getElementById('panel-tweets');
+  tweetsDiv.innerHTML = '<div style="color:#555">loading...</div>';
+  panel.classList.add('open');
+  document.getElementById('clusters-view').classList.add('panel-open');
+
+  try {
+    const resp = await safeFetch(`/api/concept_tweets?concept=${encodeURIComponent(node.name)}&limit=999999`);
+    const data = await resp.json();
+    currentTweets = data.tweets;
+    // Update count from API (more accurate than graph node size, which may be stale)
+    const actualCount = currentTweets.length;
+    const sizeText2 = isFiltered && node._filteredSize !== undefined
+      ? `${node._filteredSize}/${actualCount} tweets (filtered)`
+      : `${actualCount} tweets`;
+    document.getElementById('panel-meta').textContent =
+      sizeText2 + clusterText + (node.description ? ` — ${node.description}` : '');
+    renderTweets();
+  } catch (e) {
+    tweetsDiv.innerHTML = `<div style="color:#666">Could not load tweets for "${node.name}".</div>`;
+  }
+}
+
+function renderTweets() {
+  const tweetsDiv = document.getElementById('panel-tweets');
+  const summaryDiv = document.getElementById('panel-filter-summary');
+  let tweets = [...currentTweets].sort((a, b) =>
+    (a.timestamp || '').localeCompare(b.timestamp || '')
+  );
+  const total = tweets.length;
+  tweets = tweets.filter(applyFilters);
+  summaryDiv.textContent = tweets.length < total ? `showing ${tweets.length} of ${total}` : '';
+
+  tweetsDiv.innerHTML = '';
+  if (tweets.length === 0) {
+    tweetsDiv.innerHTML = '<div style="color:#555">no tweets match filters</div>';
+    return;
+  }
+
+  tweets.forEach(t => {
+    const nestedContent = t.quoted_tweet ? renderQuotedTweetNested(t.quoted_tweet) : '';
+    const html = renderTweet(t, {
+      compact: true, showAvatar: false, showImages: true,
+      showConcepts: true, showFooter: false, showTranscriptions: false,
+      currentConcept: currentNode?.name, nestedContent
+    });
+    const div = document.createElement('div');
+    div.innerHTML = html;
+    const card = div.firstElementChild;
+    card.addEventListener('click', (e) => {
+      const selection = window.getSelection();
+      if (selection && selection.toString().length > 0) return;
+      const actionEl = e.target.closest('[data-action]');
+      if (!actionEl) { window.open(`tweet.html?id=${t.id}`, '_blank'); return; }
+      const action = actionEl.dataset.action;
+      if (action === 'remove-tag') { e.stopPropagation(); removeCuratorTag(actionEl.dataset.tweetId, actionEl.dataset.concept, actionEl.dataset.tagType, actionEl); }
+      else if (action === 'open-concept') { e.stopPropagation(); if (actionEl.dataset.concept) navigateToConcept(actionEl.dataset.concept); }
+      else if (action === 'open-model') { e.stopPropagation(); if (actionEl.dataset.concept) window.location.href = `search.html?concept=${encodeURIComponent(actionEl.dataset.concept)}`; }
+      else if (action === 'open-image') { e.stopPropagation(); openImageModal(actionEl.dataset.src); }
+      else if (action === 'view-tweet') { window.open(`tweet.html?id=${t.id}`, '_blank'); }
+    });
+    tweetsDiv.appendChild(card);
+  });
+}
+
+function applyFilters(tweet) {
+  if (filters.year) { if ((tweet.timestamp || '').slice(0, 4) !== filters.year) return false; }
+  if (filters.type === 'standalone') { if (tweet.is_rt || tweet.in_reply_to_id) return false; }
+  else if (filters.type === 'reply') { if (!tweet.in_reply_to_id) return false; }
+  else if (filters.type === 'note') { if (!tweet.is_note) return false; }
+  if (filters.images) { if (!tweet.transcriptions || tweet.transcriptions.length === 0) return false; }
+  if (filters.includeTags.length) {
+    const tags = new Set([...(tweet.concepts || []).map(c => typeof c === 'string' ? c : c.name), ...(tweet.models || []).map(m => typeof m === 'string' ? m : m.name)]);
+    for (const tag of filters.includeTags) if (!tags.has(tag)) return false;
+  }
+  if (filters.excludeTags.length) {
+    const tags = new Set([...(tweet.concepts || []).map(c => typeof c === 'string' ? c : c.name), ...(tweet.models || []).map(m => typeof m === 'string' ? m : m.name)]);
+    for (const tag of filters.excludeTags) if (tags.has(tag)) return false;
+  }
+  return true;
+}
+
+function closePanel() {
+  document.getElementById('panel').classList.remove('open');
+  document.getElementById('clusters-view').classList.remove('panel-open');
+  currentNode = null;
+}
+window.closePanel = closePanel;
+window.navigateToConcept = navigateToConcept;
+
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = text;
+  return div.innerHTML;
+}
+
+// === Filter UI ===
+
+function onFilterChange() { updateGraphFilter(); if (currentNode) renderTweets(); }
+
+document.getElementById('filter-year').addEventListener('change', (e) => { filters.year = e.target.value; onFilterChange(); });
+document.getElementById('filter-type').addEventListener('change', (e) => { filters.type = e.target.value; onFilterChange(); });
+document.getElementById('filter-images').addEventListener('change', (e) => { filters.images = e.target.checked; onFilterChange(); });
+document.getElementById('clear-filters').addEventListener('click', () => {
+  filters = { year: '', type: '', images: false, includeTags: [], excludeTags: [] };
+  document.getElementById('filter-year').value = '';
+  document.getElementById('filter-type').value = '';
+  document.getElementById('filter-images').checked = false;
+  renderChips(); onFilterChange();
+});
+
+function setupAutocomplete(inputId, filterKey) {
+  const input = document.getElementById(inputId);
+  let listEl = null, activeIdx = -1;
+  input.addEventListener('input', () => {
+    const q = input.value.toLowerCase().trim();
+    removeList();
+    if (!q || q.length < 2) return;
+    const matches = graphData.nodes.filter(n => n.name.includes(q) && !filters[filterKey].includes(n.name)).slice(0, 12).map(n => n.name);
+    if (!matches.length) return;
+    listEl = document.createElement('div');
+    listEl.className = 'autocomplete-list';
+    const rect = input.getBoundingClientRect();
+    listEl.style.left = rect.left + 'px'; listEl.style.top = (rect.bottom + 2) + 'px'; listEl.style.width = rect.width + 'px';
+    matches.forEach((name, i) => {
+      const item = document.createElement('div');
+      item.textContent = name;
+      item.addEventListener('click', () => selectTag(name));
+      item.addEventListener('mouseenter', () => { activeIdx = i; highlightActive(); });
+      listEl.appendChild(item);
+    });
+    document.body.appendChild(listEl); activeIdx = -1;
+  });
+  input.addEventListener('keydown', (e) => {
+    if (!listEl) return; const items = listEl.children;
+    if (e.key === 'ArrowDown') { e.preventDefault(); activeIdx = Math.min(activeIdx + 1, items.length - 1); highlightActive(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); activeIdx = Math.max(activeIdx - 1, 0); highlightActive(); }
+    else if (e.key === 'Enter') { e.preventDefault(); if (activeIdx >= 0 && items[activeIdx]) selectTag(items[activeIdx].textContent); }
+    else if (e.key === 'Escape') removeList();
+  });
+  function highlightActive() { if (!listEl) return; [...listEl.children].forEach((el, i) => el.classList.toggle('active', i === activeIdx)); }
+  function selectTag(name) { filters[filterKey].push(name); input.value = ''; removeList(); renderChips(); onFilterChange(); }
+  function removeList() { if (listEl) { listEl.remove(); listEl = null; } activeIdx = -1; }
+  document.addEventListener('click', (e) => { if (e.target !== input) removeList(); });
+}
+
+function renderChips() {
+  const container = document.getElementById('active-chips');
+  container.innerHTML = '';
+  filters.includeTags.forEach((tag, i) => {
+    const chip = document.createElement('span');
+    chip.className = 'tag-chip include';
+    chip.innerHTML = `+ ${escapeHtml(tag)} <span class="remove">&times;</span>`;
+    chip.querySelector('.remove').addEventListener('click', () => { filters.includeTags.splice(i, 1); renderChips(); onFilterChange(); });
+    container.appendChild(chip);
+  });
+  filters.excludeTags.forEach((tag, i) => {
+    const chip = document.createElement('span');
+    chip.className = 'tag-chip exclude';
+    chip.innerHTML = `- ${escapeHtml(tag)} <span class="remove">&times;</span>`;
+    chip.querySelector('.remove').addEventListener('click', () => { filters.excludeTags.splice(i, 1); renderChips(); onFilterChange(); });
+    container.appendChild(chip);
+  });
+}
+
+setupAutocomplete('filter-include', 'includeTags');
+setupAutocomplete('filter-exclude', 'excludeTags');
+
+let edgeThresholdTimer = null;
+document.getElementById('edge-threshold').addEventListener('input', (e) => {
+  edgeThresholdPct = parseInt(e.target.value);
+  document.getElementById('edge-pct-val').textContent = edgeThresholdPct;
+  clearTimeout(edgeThresholdTimer);
+  edgeThresholdTimer = setTimeout(() => { computeEdgeThreshold(); updateClusterForce(); refreshGraphVisuals(); updateInfoBar(); }, 150);
+});
+
+// === Concept search autocomplete (opens concept) ===
+(function() {
+  const input = document.getElementById('search');
+  let listEl = null, activeIdx = -1;
+
+  function getNames() {
+    return (graphData.nodes || []).map(n => n.name).sort();
+  }
+
+  input.addEventListener('input', () => {
+    const q = input.value.toLowerCase().trim();
+    removeList();
+    if (!q || q.length < 1) return;
+    const matches = getNames().filter(n => n.includes(q)).slice(0, 15);
+    if (!matches.length) return;
+    listEl = document.createElement('div');
+    listEl.className = 'autocomplete-list';
+    const rect = input.getBoundingClientRect();
+    listEl.style.left = rect.left + 'px';
+    listEl.style.top = (rect.bottom + 2) + 'px';
+    listEl.style.width = Math.max(rect.width, 250) + 'px';
+    matches.forEach((name, i) => {
+      const item = document.createElement('div');
+      item.textContent = name;
+      item.addEventListener('click', () => { selectConcept(name); });
+      item.addEventListener('mouseenter', () => { activeIdx = i; highlightActive(); });
+      listEl.appendChild(item);
+    });
+    document.body.appendChild(listEl);
+    activeIdx = -1;
+  });
+
+  input.addEventListener('keydown', (e) => {
+    if (!listEl) {
+      if (e.key === 'Enter') {
+        const q = input.value.toLowerCase().trim();
+        const exact = getNames().find(n => n === q);
+        if (exact) { selectConcept(exact); e.preventDefault(); }
+        return;
+      }
+      return;
+    }
+    const items = listEl.children;
+    if (e.key === 'ArrowDown') { e.preventDefault(); activeIdx = Math.min(activeIdx + 1, items.length - 1); highlightActive(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); activeIdx = Math.max(activeIdx - 1, 0); highlightActive(); }
+    else if (e.key === 'Enter' && activeIdx >= 0) { e.preventDefault(); selectConcept(items[activeIdx].textContent); }
+    else if (e.key === 'Escape') removeList();
+  });
+
+  function selectConcept(name) {
+    input.value = '';
+    removeList();
+    navigateToConcept(name);
+  }
+  function highlightActive() { if (!listEl) return; [...listEl.children].forEach((el, i) => el.classList.toggle('active', i === activeIdx)); }
+  function removeList() { if (listEl) { listEl.remove(); listEl = null; } activeIdx = -1; }
+  document.addEventListener('click', (e) => { if (e.target !== input) removeList(); });
+})();
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closePanel();
+  if (e.key === '/' && !['INPUT','SELECT','TEXTAREA'].includes(document.activeElement.tagName)) {
+    e.preventDefault(); document.getElementById('search').focus();
+  }
+});
+
+// === Sub-tab switching ===
+
+let currentSubView = 'map';
+
+document.querySelectorAll('.sub-tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    const view = tab.dataset.view;
+    if (view === currentSubView) return;
+    currentSubView = view;
+    document.querySelectorAll('.sub-tab').forEach(t => t.classList.remove('active'));
+    tab.classList.add('active');
+
+    document.getElementById('graph').style.display = view === 'map' ? 'block' : 'none';
+    document.getElementById('clusters-view').classList.toggle('active', view === 'louvain');
+    document.getElementById('controls').style.display = view === 'map' ? 'flex' : 'none';
+    document.getElementById('info').style.display = view === 'map' ? 'block' : 'none';
+
+    if (graphInstance) {
+      if (view === 'map') graphInstance.resumeAnimation();
+      else graphInstance.pauseAnimation();
+    }
+    if (view === 'louvain' && graphData.nodes.length) renderClustersView();
+  });
+});
+
+function renderClustersView() {
+  const container = document.getElementById('clusters-view');
+  const clusterMap = {};
+  graphData.nodes.forEach(n => {
+    const c = n.cluster !== undefined ? n.cluster : 0;
+    if (!clusterMap[c]) clusterMap[c] = [];
+    clusterMap[c].push(n);
+  });
+  const clusters = Object.entries(clusterMap)
+    .map(([id, nodes]) => ({ id: parseInt(id), nodes }))
+    .sort((a, b) => a.id - b.id);
+
+  container.innerHTML = `
+    <h2 style="color:#7eb8da;margin-bottom:8px;">${clusters.length} Louvain Concept Clusters</h2>
+    <p style="color:#666;font-size:12px;margin-bottom:20px;">
+      Community structure detected by Louvain algorithm on the concept co-occurrence graph.
+      Concepts that frequently appear on the same tweets cluster together.
+      These clusters color the nodes in the 3D concept map.
+    </p>`;
+
+  clusters.forEach(cluster => {
+    cluster.nodes.sort((a, b) => (b.size || 0) - (a.size || 0));
+    const color = colors[cluster.id % colors.length];
+    const topConcepts = cluster.nodes.slice(0, 5).map(n => n.name).join(', ');
+    const group = document.createElement('div');
+    group.className = 'cluster-group';
+    group.innerHTML = `
+      <div class="cluster-header">
+        <span class="cluster-swatch" style="background:${color}"></span>
+        <span class="cluster-title">Cluster ${cluster.id}</span>
+        <span style="color:#666;font-size:11px;flex:1;margin-left:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+          ${topConcepts}...
+        </span>
+        <span class="cluster-size">${cluster.nodes.length} concepts</span>
+      </div>
+      <div class="cluster-concepts"></div>`;
+    group.querySelector('.cluster-header').addEventListener('click', () => {
+      group.querySelector('.cluster-concepts').classList.toggle('open');
+    });
+    const conceptsDiv = group.querySelector('.cluster-concepts');
+    cluster.nodes.forEach(node => {
+      const span = document.createElement('span');
+      span.className = 'cluster-concept';
+      span.innerHTML = `${escapeHtml(node.name)}<span class="count">${node.size}</span>`;
+      span.addEventListener('click', (e) => { e.stopPropagation(); navigateToConcept(node.name); });
+      conceptsDiv.appendChild(span);
+    });
+    container.appendChild(group);
+  });
+}
+
+// === Init ===
+
+loadGraph().then(() => {
+  const params = new URLSearchParams(window.location.search);
+  const openConcept = params.get('open');
+  if (openConcept && nodeByName[openConcept]) {
+    setTimeout(() => { refreshGraphVisuals(); navigateToConcept(openConcept); }, 500);
+  }
+  const view = params.get('view');
+  if (view === 'louvain') {
+    const tab = document.querySelector('.sub-tab[data-view="louvain"]');
+    if (tab) tab.click();
+  }
+});
+</script>
+</body>
+</html>

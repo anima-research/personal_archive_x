@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Models - archive</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #0a0a0f; color: #e0e0e0;
+    font-family: 'SF Mono', 'Fira Code', monospace;
+    padding-top: 48px;
+  }
+
+  .content {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 32px 24px 60px;
+  }
+
+  h1 {
+    color: #dab87e;
+    font-size: 22px;
+    font-weight: 400;
+    margin-bottom: 6px;
+  }
+  .subtitle {
+    color: #666;
+    font-size: 13px;
+    margin-bottom: 32px;
+  }
+
+  .lab-group {
+    margin-bottom: 28px;
+  }
+  .lab-name {
+    font-size: 11px;
+    color: #666;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid #1a1a24;
+    margin-bottom: 8px;
+  }
+
+  .model-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 6px;
+  }
+
+  .model-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 14px;
+    background: rgba(20, 20, 30, 0.5);
+    border: 1px solid #222;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+    text-decoration: none;
+    color: inherit;
+  }
+  .model-item:hover {
+    border-color: #dab87e;
+    background: rgba(218, 184, 126, 0.06);
+    text-decoration: none;
+  }
+
+  .model-name {
+    flex: 1;
+    font-size: 13px;
+    color: #dab87e;
+  }
+
+  .model-count {
+    font-size: 12px;
+    color: #555;
+    white-space: nowrap;
+  }
+
+  .model-bar {
+    width: 40px;
+    height: 4px;
+    background: #1a1a24;
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .model-bar-fill {
+    height: 100%;
+    background: #dab87e;
+    border-radius: 2px;
+    opacity: 0.6;
+  }
+
+  .loading {
+    color: #555;
+    font-size: 13px;
+    padding: 40px 0;
+    text-align: center;
+  }
+
+  @media (max-width: 600px) {
+    .model-grid { grid-template-columns: 1fr; }
+    .content { padding: 20px 16px 40px; }
+  }
+</style>
+</head>
+<body>
+<script src="nav.js?v=3"></script>
+
+<div class="content">
+  <h1>Models</h1>
+  <div class="subtitle" id="subtitle">Loading...</div>
+  <div id="models-container">
+    <div class="loading">loading model data...</div>
+  </div>
+</div>
+
+<script>
+const _base = window.location.origin;
+const safeFetch = (url, opts) => fetch(url.startsWith('http') ? url : new URL(url, _base).href, opts);
+
+const LAB_GROUPS = [
+  { label: 'Anthropic', match: name => /^(opus|sonnet|haiku|claude)/.test(name) },
+  { label: 'OpenAI', match: name => /^(gpt|o[134]|code-davinci|dalle)/.test(name) },
+  { label: 'Google', match: name => /^(gemini|gemma|lamda)/.test(name) },
+  { label: 'Meta', match: name => /^llama/.test(name) },
+  { label: 'xAI', match: name => /^grok/.test(name) },
+  { label: 'DeepSeek', match: name => /^deepseek/.test(name) },
+  { label: 'Other', match: () => true },
+];
+
+async function loadModels() {
+  try {
+    const resp = await safeFetch('/api/models');
+    const data = await resp.json();
+    render(data.models);
+  } catch (e) {
+    document.getElementById('models-container').innerHTML =
+      `<div class="loading">failed to load: ${e.message}</div>`;
+  }
+}
+
+function render(models) {
+  const maxCount = models[0]?.count || 1;
+  const container = document.getElementById('models-container');
+  container.innerHTML = '';
+
+  document.getElementById('subtitle').textContent =
+    `${models.length} model names across ${models.reduce((s, m) => s + m.count, 0).toLocaleString()} tagged tweets`;
+
+  // Group by lab
+  const grouped = LAB_GROUPS.map(g => ({ label: g.label, models: [] }));
+  const assigned = new Set();
+  for (const model of models) {
+    for (let i = 0; i < LAB_GROUPS.length; i++) {
+      if (!assigned.has(model.name) && LAB_GROUPS[i].match(model.name)) {
+        grouped[i].models.push(model);
+        assigned.add(model.name);
+        break;
+      }
+    }
+  }
+
+  for (const group of grouped) {
+    if (group.models.length === 0) continue;
+
+    const section = document.createElement('div');
+    section.className = 'lab-group';
+
+    const header = document.createElement('div');
+    header.className = 'lab-name';
+    header.textContent = `${group.label} (${group.models.length})`;
+    section.appendChild(header);
+
+    const grid = document.createElement('div');
+    grid.className = 'model-grid';
+
+    for (const model of group.models) {
+      const pct = Math.max(3, (model.count / maxCount) * 100);
+      const a = document.createElement('a');
+      a.className = 'model-item';
+      a.href = `search.html?concept=${encodeURIComponent(model.name)}`;
+      a.innerHTML = `
+        <span class="model-name">${escapeHtml(model.name)}</span>
+        <div class="model-bar"><div class="model-bar-fill" style="width:${pct}%"></div></div>
+        <span class="model-count">${model.count.toLocaleString()}</span>
+      `;
+      grid.appendChild(a);
+    }
+
+    section.appendChild(grid);
+    container.appendChild(section);
+  }
+}
+
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = text;
+  return div.innerHTML;
+}
+
+loadModels();
+</script>
+</body>
+</html>

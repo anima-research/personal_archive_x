@@ -1,0 +1,15 @@
+*.db
+*.db.gz
+*.db.bak*
+janus_chunk_*
+*.json
+!genesis_data.json
+*.csv
+*.tar.gz
+images/
+videos/
+__pycache__/
+*.pyc
+.env
+venv/
+sessions/
