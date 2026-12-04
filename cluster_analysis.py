@@ -9,30 +9,67 @@ Finds:
 - Outlier tweets (far from their concept's centroid)
 """
 
-import numpy as np
 from collections import Counter, defaultdict
+from typing import Optional
 from db import get_db
-from embeddings import blob_to_vector
+from embeddings import blob_to_vector, l2_normalize, pool_vectors
 
-import hdbscan
+try:
+    import numpy as np
+except ImportError:
+    np = None
 
 
-def load_embeddings_with_concepts(db):
-    """Load all tweet embeddings with their concept tags (unified v1+v2).
+def load_embeddings_with_concepts(db, component: Optional[str] = "text"):
+    """Load deduplicated per-tweet embeddings with their concept tags (unified v1+v2).
 
     Excludes retweets and link-only tweets (no substantive content).
+
+    Args:
+        db: SQLite connection.
+        component: Embedding component selection mode:
+            - Specific component name (default ``"text"``): filter to that
+              component so each tweet appears at most once.
+            - ``"pool"`` or ``None``: pool all available components per tweet
+              via L2-normalized mean so each tweet appears exactly once.
     """
     from db import get_model_names
 
     model_names = get_model_names(db)
 
-    # Load embeddings
-    rows = db.execute("""
-        SELECT e.tweet_id, e.vector, t.text
-        FROM embeddings e
-        JOIN tweets t ON t.id = e.tweet_id
-        WHERE t.embeddable = 1 AND COALESCE(t.is_link_only, 0) = 0
-    """).fetchall()
+    # Load embeddings (strictly deduplicated per tweet_id)
+    if component is not None and component != "pool":
+        rows = db.execute("""
+            SELECT e.tweet_id, e.vector, t.text
+            FROM embeddings e
+            JOIN tweets t ON t.id = e.tweet_id
+            WHERE t.embeddable = 1
+              AND COALESCE(t.is_link_only, 0) = 0
+              AND e.component = ?
+            ORDER BY e.tweet_id
+        """, (component,)).fetchall()
+        tweet_vectors = [
+            (r['tweet_id'], r['text'], l2_normalize(blob_to_vector(r['vector'])))
+            for r in rows
+        ]
+    else:
+        rows = db.execute("""
+            SELECT e.tweet_id, e.vector, t.text
+            FROM embeddings e
+            JOIN tweets t ON t.id = e.tweet_id
+            WHERE t.embeddable = 1 AND COALESCE(t.is_link_only, 0) = 0
+            ORDER BY e.tweet_id, e.component
+        """).fetchall()
+        grouped_vecs = defaultdict(list)
+        tweet_texts = {}
+        for r in rows:
+            tid = r['tweet_id']
+            grouped_vecs[tid].append(blob_to_vector(r['vector']))
+            tweet_texts[tid] = r['text']
+        tweet_vectors = [
+            (tid, tweet_texts[tid], pool_vectors(vecs, normalize=True))
+            for tid, vecs in grouped_vecs.items()
+        ]
 
     # Build unified concept map (v1 + v2, minus model names)
     tweet_concepts = {}
@@ -65,12 +102,12 @@ def load_embeddings_with_concepts(db):
         pass
 
     data = []
-    for r in rows:
-        concepts = sorted(tweet_concepts.get(r['tweet_id'], set()))
+    for tid, text, vec in tweet_vectors:
+        concepts = sorted(tweet_concepts.get(tid, set()))
         data.append({
-            'id': r['tweet_id'],
-            'vector': blob_to_vector(r['vector']),
-            'text': r['text'],
+            'id': tid,
+            'vector': vec,
+            'text': text,
             'concepts': concepts
         })
 
@@ -79,6 +116,8 @@ def load_embeddings_with_concepts(db):
 
 def cluster_embeddings(data, min_cluster_size=15, min_samples=2, use_umap=True):
     """Run HDBSCAN clustering on embeddings."""
+    import hdbscan
+
     vectors = np.array([d['vector'] for d in data])
 
     if use_umap:
@@ -220,33 +259,36 @@ def store_clusters(db, data, labels):
     db.execute("DELETE FROM tweet_clusters")
     db.execute("DELETE FROM cluster_meta")
 
-    # Store tweet -> cluster mapping
+    # Store tweet -> cluster mapping (deduplicated per tweet_id)
+    seen_ids = set()
+    stored_count = 0
     for i, label in enumerate(labels):
+        tid = data[i]['id']
+        if tid in seen_ids:
+            continue
+        seen_ids.add(tid)
         db.execute(
-            "INSERT INTO tweet_clusters (tweet_id, cluster_id) VALUES (?, ?)",
-            (data[i]['id'], int(label))
+            "INSERT OR REPLACE INTO tweet_clusters (tweet_id, cluster_id) VALUES (?, ?)",
+            (tid, int(label))
         )
+        stored_count += 1
 
     db.commit()
-    print(f"Stored {len(labels)} tweet cluster assignments")
+    print(f"Stored {stored_count} tweet cluster assignments")
 
     # Compute cluster metadata
-    from collections import defaultdict, Counter
     clusters = defaultdict(list)
+    seen_meta_ids = set()
 
     for i, label in enumerate(labels):
+        tid = data[i]['id']
+        if tid in seen_meta_ids:
+            continue
+        seen_meta_ids.add(tid)
         if label >= 0:  # Exclude noise
             clusters[label].append(data[i])
 
     for cluster_id, tweets in clusters.items():
-        # Centroid position
-        vectors = np.array([t['vector'] for t in tweets])
-        centroid = vectors.mean(axis=0)
-
-        # Reduce to 3D (use same UMAP as concept embeddings would be ideal,
-        # but for now just use PCA for speed)
-        # We'll update positions later with proper UMAP
-
         # Top concepts
         concept_counts = Counter()
         for t in tweets:

@@ -10,15 +10,25 @@ Embedding pipeline for tweet archive.
 
 import os
 import re
+import math
 import sqlite3
 import struct
-import numpy as np
+from array import array
+from collections import defaultdict
 from pathlib import Path
-from typing import List, Tuple
+from typing import List, Optional, Tuple
 import time
 import json
 
-from openai import OpenAI
+try:
+    import numpy as np
+except ImportError:
+    np = None
+
+try:
+    from openai import OpenAI
+except ImportError:
+    OpenAI = None
 
 from db import get_db, init_db
 
@@ -34,8 +44,10 @@ API_KEYS_PATH = Path(__file__).parent.parent / "sensitive_data" / "API_KEYS.txt"
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 
 
-def get_embedding_client() -> OpenAI:
+def get_embedding_client():
     """Load OpenAI-compatible client pointed at OpenRouter."""
+    if OpenAI is None:
+        raise ImportError("openai package is required for embedding API calls")
     key = os.environ.get('OPENROUTER_API_KEY')
     if key:
         return OpenAI(api_key=key, base_url=OPENROUTER_BASE_URL)
@@ -52,14 +64,49 @@ def get_embedding_client() -> OpenAI:
 get_openai_client = get_embedding_client
 
 
-def vector_to_blob(vec: np.ndarray) -> bytes:
-    """Convert numpy array to bytes for storage."""
-    return vec.astype(np.float32).tobytes()
+def vector_to_blob(vec) -> bytes:
+    """Convert vector (numpy array or sequence of floats) to float32 bytes for storage."""
+    if np is not None:
+        return np.asarray(vec, dtype=np.float32).tobytes()
+    return array('f', (float(x) for x in vec)).tobytes()
 
 
-def blob_to_vector(blob: bytes) -> np.ndarray:
-    """Convert bytes back to numpy array."""
-    return np.frombuffer(blob, dtype=np.float32)
+def blob_to_vector(blob: bytes):
+    """Convert float32 bytes back to a vector (numpy ndarray if available, else list[float])."""
+    if np is not None:
+        return np.frombuffer(blob, dtype=np.float32)
+    arr = array('f')
+    arr.frombytes(blob)
+    return list(arr)
+
+
+def l2_normalize(vec):
+    """Return L2-normalized unit vector (or unchanged zero vector if norm == 0)."""
+    if np is not None:
+        arr = np.asarray(vec, dtype=np.float64)
+        norm = float(np.linalg.norm(arr))
+        if norm > 0.0:
+            arr = arr / norm
+        return arr.astype(np.float32)
+    vals = [float(x) for x in vec]
+    norm = math.sqrt(sum(x * x for x in vals))
+    if norm > 0.0:
+        return [x / norm for x in vals]
+    return vals
+
+
+def pool_vectors(vectors, normalize: bool = True):
+    """Compute elementwise mean of vectors and optionally L2-normalize to unit length."""
+    if not vectors:
+        raise ValueError("vectors must be non-empty")
+    if np is not None:
+        stacked = np.asarray(vectors, dtype=np.float64)
+        mean_vec = np.mean(stacked, axis=0)
+        return l2_normalize(mean_vec) if normalize else mean_vec.astype(np.float32)
+    dim = len(vectors[0])
+    n = float(len(vectors))
+    mean_vec = [sum(float(v[i]) for v in vectors) / n for i in range(dim)]
+    return l2_normalize(mean_vec) if normalize else mean_vec
 
 
 def strip_mentions(text: str) -> str:
@@ -309,8 +356,13 @@ def embed_tweets(db: sqlite3.Connection, force: bool = False):
     print(f"Done! Embedded {len(tweets)} tweets.")
 
 
-def compute_concept_centroids(db: sqlite3.Connection):
-    """Compute concept embeddings as centroids of their tweet embeddings.
+def compute_concept_centroids(db: sqlite3.Connection, component: Optional[str] = None):
+    """Compute L2-normalized concept embeddings as centroids of per-tweet embeddings.
+
+    Pools component embeddings per tweet first (L2-normalized mean across a tweet's
+    components, or filtered to `component` if specified) so multi-component tweets
+    receive equal weight (1x) alongside single-component tweets, then L2-normalizes
+    each concept centroid so Euclidean distance is monotone with cosine distance.
 
     Uses unified tags from both v1 (tweet_concepts) and v2 (tweet_concepts_v2)
     for broader coverage.
@@ -340,23 +392,44 @@ def compute_concept_centroids(db: sqlite3.Connection):
     concepts = [(cid, tids) for cid, tids in concept_tweets.items() if tids]
     print(f"  Concepts with embeddings: {len(concepts)}")
 
+    computed = 0
     for concept_id, tweet_ids in concepts:
-        # Get all tweet embeddings for this concept
+        # Fetch embeddings with tweet_id so we pool per tweet before averaging
         placeholders = ','.join('?' for _ in tweet_ids)
-        rows = db.execute(f"""
-            SELECT vector FROM embeddings WHERE tweet_id IN ({placeholders})
-        """, list(tweet_ids)).fetchall()
+        if component is not None:
+            rows = db.execute(f"""
+                SELECT tweet_id, vector FROM embeddings
+                WHERE tweet_id IN ({placeholders}) AND component = ?
+            """, [*tweet_ids, component]).fetchall()
+        else:
+            rows = db.execute(f"""
+                SELECT tweet_id, vector FROM embeddings
+                WHERE tweet_id IN ({placeholders})
+            """, list(tweet_ids)).fetchall()
 
-        vectors = [blob_to_vector(r['vector']) for r in rows]
-        centroid = np.mean(vectors, axis=0)
+        if not rows:
+            continue
+
+        by_tweet = defaultdict(list)
+        for r in rows:
+            by_tweet[r['tweet_id']].append(blob_to_vector(r['vector']))
+
+        # Pool each tweet's components into one unit-norm vector (equal weight per tweet)
+        per_tweet_vectors = [
+            pool_vectors(comp_vecs, normalize=True)
+            for comp_vecs in by_tweet.values()
+        ]
+        # Average across unique tweets and L2-normalize stored concept centroid
+        centroid = pool_vectors(per_tweet_vectors, normalize=True)
 
         db.execute("""
             INSERT OR REPLACE INTO concept_embeddings (concept_id, vector, model)
             VALUES (?, ?, ?)
         """, (concept_id, vector_to_blob(centroid), EMBEDDING_MODEL))
+        computed += 1
 
     db.commit()
-    print(f"  Computed {len(concepts)} concept centroids")
+    print(f"  Computed {computed} concept centroids")
 
 
 def compute_umap_positions(db: sqlite3.Connection):
